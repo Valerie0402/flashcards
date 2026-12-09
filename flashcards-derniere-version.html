@@ -380,7 +380,7 @@ const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').re
 const stem=w=>w.length>3?w.replace(/[sx]$/,'').replace(/e$/,''):w;
 const itemOk=(W,alts)=>alts.some(ws=>ws.every(x=>W.has(stem(x))));
 const missing=(v,c)=>{if(!c.items)return[];const W=new Set(norm(v).split(' ').map(stem));return c.raw.filter((x,i)=>!itemOk(W,c.items[i]))};
-const good=(v,c)=>{const n=norm(v);if(n===norm(c.a)||(c.e&&n===norm(c.e)))return true;if(!c.items||!c.items.length)return false;const W=new Set(n.split(' ').map(stem));return c.items.every(alts=>itemOk(W,alts))};
+const good=(v,c)=>{v=String(v).replace(/(^|\s)[x*](?=\s*\d)/gi,'$1');const n=norm(v);if(n===norm(c.a)||(c.e&&n===norm(c.e)))return true;if(!c.items||!c.items.length)return false;const W=new Set(n.split(' ').map(stem));return c.items.every(alts=>itemOk(W,alts))};
 function ecris(c){$('#gBody').innerHTML=face(c,'q')+(c.multi?`<p class="hint">Écris les ${c.multi} réponses, séparées par une virgule, dans l'ordre que tu veux.</p>`:'')+`<form class="write" id="wf"><input id="wi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" placeholder="Ta réponse"><button>Valider</button></form><div class="fb" id="fb"></div>`;
   const wi=$('#wi');wi.focus();$('#wf').onsubmit=e=>{e.preventDefault();if(G.lock)return;if(!wi.value.trim()){wi.focus();return}G.lock=1;const ok=good(wi.value,c);record(c,ok);wi.disabled=true;G.i++;
     $('#fb').innerHTML=ok?'<span style="color:var(--ok)">Bravo !</span>':`<span style="color:var(--cor)">${c.multi?'Il manquait : '+esc(missing(wi.value,c).join(', '))+'<br>Les '+c.multi+' réponses : '+esc(c.raw.join(', ')):'La réponse était : '+esc(c.e||c.a)}</span><div class="acts"><button id="nx">Suivant →</button></div>`;
