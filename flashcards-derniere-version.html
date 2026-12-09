@@ -296,7 +296,7 @@ const CFG_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vTKSVMZkLrg8OLNvB
 S.hidden=new Set();S.all=[];
 function applyVis(){S.cards=S.all.filter(c=>!S.hidden.has(norm(c.c)));for(const k of [...S.sel])if(!S.cards.some(c=>chKey(c)===k))S.sel.delete(k)}
 function csv(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}else if(ch=='"')q=true;else if(ch==','){row.push(f);f=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
-function useCfg(t){const rows=csv(t);const hid=new Set();S.evName=String((rows[1]||[])[5]||'').trim();for(const r of rows.slice(1)){if(r.length<4||!r[2])continue;if(/^(false|faux|0|non)$/i.test(String(r[3]).trim()))hid.add(norm(r[2]))}S.hidden=hid;applyVis();if(S.view==='vKid')renderKid()}
+function useCfg(t){const rows=csv(t);const hid=new Set();S.evName=String((rows[1]||[])[5]||'').trim();S.evRand=[];for(const x of rows.slice(1)){const lab=String(x[7]||'').trim(),n=parseInt(x[8],10);if(lab&&n>0)S.evRand.push([lab,n])}for(const r of rows.slice(1)){if(r.length<4||!r[2])continue;if(/^(false|faux|0|non)$/i.test(String(r[3]).trim()))hid.add(norm(r[2]))}S.hidden=hid;applyVis();if(S.view==='vKid')renderKid()}
 const BASE_PUB='https://docs.google.com/spreadsheets/d/e/2PACX-1vTKSVMZkLrg8OLNvBfcDBBcoZBypXxrViw2FDACkErDPkNxAOHtyxdR2MnkJ17GNzheqS4kw7iUEKuR/pub?single=true&output=csv&gid=';
 const GID_CARTES='123019343',GID_ELEVES='__GID_ELEVES__';
 async function getCsv(gid,key,test){let t=null;try{t=localStorage.getItem(key)}catch(e){}const use=x=>x&&test(x)?x:null;let cached=use(t);
@@ -398,7 +398,13 @@ function flipT(i){const t=G.tiles[i];if(t.done||G.up.includes(i)||G.up.length>=2
 $('#gQuit').onclick=()=>{if(G&&G.id==='eval'){ask("Arrêter l'évaluation ? Tes réponses ne seront pas envoyées et tu pourras la recommencer.",()=>{G=null;renderKid();show('vKid')},'Arrêter');return}if(G&&G.tick)clearInterval(G.tick);if(G&&G.res.length)finish();else{G=null;renderKid();show('vKid')}};
 
 /* ---------- Évaluation (colonne « Évaluation » de l'onglet Cartes) ---------- */
-function evalList(){const m=new Map();for(const c of S.all)for(const n0 of(c.ev||[])){const n=n0==='@coche'?(S.evName||'Évaluation'):n0;if(!m.has(n))m.set(n,[]);m.get(n).push(c)}return m}
+function evalList(){const m=new Map();for(const c of S.all)for(const n0 of(c.ev||[])){const n=n0==='@coche'?(S.evName||'Évaluation'):n0;if(!m.has(n))m.set(n,[]);m.get(n).push(c)}
+  if(S.evRand&&S.evRand.length){const name=S.evName||'Évaluation';const list=m.get(name)||[];const have=new Set(list.map(c=>c.id));
+    let h=2166136261;for(const ch of name)h=Math.imul(h^ch.charCodeAt(0),16777619);const rnd=()=>{h|=0;h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+    const same=(lab,mat)=>{const a=norm(lab),b=norm(mat);return a===b||b.startsWith(a)||a.startsWith(b.slice(0,4))};
+    for(const[lab,n]of S.evRand){const pool=S.cards.filter(c=>same(lab,c.m)&&!have.has(c.id)).sort((x,y)=>x.id<y.id?-1:1);for(let i=pool.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}for(const c of pool.slice(0,n)){list.push(c);have.add(c.id)}}
+    if(list.length)m.set(name,list)}
+  return m}
 const evKey=n=>'fc-evfait|'+S.me+'|'+norm(n);
 const evDone=n=>{try{return!!localStorage.getItem(evKey(n))}catch(e){return false}};
 function drawEvals(){const L=[...evalList()];if(!L.length){$('#evalBox').innerHTML='';return}
