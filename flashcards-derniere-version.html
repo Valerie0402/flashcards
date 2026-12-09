@@ -296,7 +296,7 @@ const CFG_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vTKSVMZkLrg8OLNvB
 S.hidden=new Set();S.all=[];
 function applyVis(){S.cards=S.all.filter(c=>!S.hidden.has(norm(c.c)));for(const k of [...S.sel])if(!S.cards.some(c=>chKey(c)===k))S.sel.delete(k)}
 function csv(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}else if(ch=='"')q=true;else if(ch==','){row.push(f);f=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
-function useCfg(t){const rows=csv(t);const hid=new Set();for(const r of rows.slice(1)){if(r.length<4||!r[2])continue;if(/^(false|faux|0|non)$/i.test(String(r[3]).trim()))hid.add(norm(r[2]))}S.hidden=hid;applyVis();if(S.view==='vKid')renderKid()}
+function useCfg(t){const rows=csv(t);const hid=new Set();S.evName=String((rows[1]||[])[5]||'').trim();for(const r of rows.slice(1)){if(r.length<4||!r[2])continue;if(/^(false|faux|0|non)$/i.test(String(r[3]).trim()))hid.add(norm(r[2]))}S.hidden=hid;applyVis();if(S.view==='vKid')renderKid()}
 const BASE_PUB='https://docs.google.com/spreadsheets/d/e/2PACX-1vTKSVMZkLrg8OLNvBfcDBBcoZBypXxrViw2FDACkErDPkNxAOHtyxdR2MnkJ17GNzheqS4kw7iUEKuR/pub?single=true&output=csv&gid=';
 const GID_CARTES='123019343',GID_ELEVES='__GID_ELEVES__';
 async function getCsv(gid,key,test){let t=null;try{t=localStorage.getItem(key)}catch(e){}const use=x=>x&&test(x)?x:null;let cached=use(t);
@@ -304,7 +304,7 @@ async function getCsv(gid,key,test){let t=null;try{t=localStorage.getItem(key)}c
 function hashId(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return 'k'+(h>>>0).toString(36)}
 function cardsFromCsv(t){const rows=csv(t).slice(1);const out=[];rows.forEach((r,i)=>{const[m,d,c,q,a,sh,qi,ai,ev]=r.map(x=>String(x||'').trim());if(!m||!c||!q||!a)return;
   let A=a.replace(/\s+\/\s+/g,'\n');if(/^(false|faux)$/i.test(A))A='Faux';if(/^(true|vrai)$/i.test(A))A='Vrai';
-  const o={id:hashId(m+'|'+c+'|'+q),m,d:d||m,c,q,a:A,o:i};if(sh){o.e=sh;o.raw=sh.split(/\s*[,;]\s*/).filter(x=>norm(x));o.items=o.raw.map(x=>x.split(/\s*\/\s*/).map(y=>norm(y).split(' ').filter(Boolean)).filter(a=>a.length));o.k=o.items.flat(2);if(o.items.length>1)o.multi=o.items.length}if(qi)o.qi=qi;if(ai)o.ai=ai;if(ev&&!/^(false|faux|non|0)$/i.test(ev))o.ev=/^(true|vrai|oui|x|1)$/i.test(ev)?['Évaluation']:ev.split(/\s*;\s*/).filter(Boolean);out.push(o)});return out}
+  const o={id:hashId(m+'|'+c+'|'+q),m,d:d||m,c,q,a:A,o:i};if(sh){o.e=sh;o.raw=sh.split(/\s*[,;]\s*/).filter(x=>norm(x));o.items=o.raw.map(x=>x.split(/\s*\/\s*/).map(y=>norm(y).split(' ').filter(Boolean)).filter(a=>a.length));o.k=o.items.flat(2);if(o.items.length>1)o.multi=o.items.length}if(qi)o.qi=qi;if(ai)o.ai=ai;if(ev&&!/^(false|faux|non|0)$/i.test(ev))o.ev=/^(true|vrai|oui|x|1)$/i.test(ev)?['@coche']:ev.split(/\s*;\s*/).filter(Boolean);out.push(o)});return out}
 async function loadCards(){const t=await getCsv(GID_CARTES,'fc-cartes',x=>/Question/i.test(x.split('\n')[0]));if(!t)return;const list=cardsFromCsv(t);if(list.length<1)return;S.all=list;applyVis();if(S.view==='vKid')renderKid();else if(S.view==='vLoad')refresh()}
 async function loadEleves(){if(!/^\d+$/.test(GID_ELEVES))return;const t=await getCsv(GID_ELEVES,'fc-eleves',x=>/Pr[ée]nom/i.test(x.split('\n')[0]));if(!t)return;S.noms=csv(t).slice(1).map(r=>String(r[0]||'').trim()).filter(Boolean);if(S.view==='vName')showName()}
 async function loadCfg(){let t=null;try{t=localStorage.getItem('fc-cfg')}catch(e){}if(t)useCfg(t);if(!/^https:/.test(CFG_URL))return;
@@ -398,7 +398,7 @@ function flipT(i){const t=G.tiles[i];if(t.done||G.up.includes(i)||G.up.length>=2
 $('#gQuit').onclick=()=>{if(G&&G.id==='eval'){ask("Arrêter l'évaluation ? Tes réponses ne seront pas envoyées et tu pourras la recommencer.",()=>{G=null;renderKid();show('vKid')},'Arrêter');return}if(G&&G.tick)clearInterval(G.tick);if(G&&G.res.length)finish();else{G=null;renderKid();show('vKid')}};
 
 /* ---------- Évaluation (colonne « Évaluation » de l'onglet Cartes) ---------- */
-function evalList(){const m=new Map();for(const c of S.all)for(const n of(c.ev||[])){if(!m.has(n))m.set(n,[]);m.get(n).push(c)}return m}
+function evalList(){const m=new Map();for(const c of S.all)for(const n0 of(c.ev||[])){const n=n0==='@coche'?(S.evName||'Évaluation'):n0;if(!m.has(n))m.set(n,[]);m.get(n).push(c)}return m}
 const evKey=n=>'fc-evfait|'+S.me+'|'+norm(n);
 const evDone=n=>{try{return!!localStorage.getItem(evKey(n))}catch(e){return false}};
 function drawEvals(){const L=[...evalList()];if(!L.length){$('#evalBox').innerHTML='';return}
