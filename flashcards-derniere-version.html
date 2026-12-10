@@ -369,9 +369,9 @@ $('#nlist').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if
 const QK='fc-envois';
 const getQ=()=>{try{return JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){return[]}};
 const putQ=q=>{try{localStorage.setItem(QK,JSON.stringify(q.slice(-200)))}catch(e){}};
-async function post(d){const b=new URLSearchParams();for(const k in F)b.append(F[k],String(d[k]??'').slice(0,1500));await fetch(FORM,{method:'POST',mode:'no-cors',body:b})}
+async function post(d){if(d.s&&d.s!==SVC_DEFAULT){const r=await fetch('https://script.google.com/macros/s/'+d.s+'/exec',{method:'POST',body:JSON.stringify({a:'resultat',nom:d.nom,jeu:d.jeu,ch:d.ch,ok:d.ok,n:d.n,rev:d.rev})});const j=await r.json();if(!j.ok)throw j.err;return}const b=new URLSearchParams();for(const k in F)b.append(F[k],String(d[k]??'').slice(0,1500));await fetch(FORM,{method:'POST',mode:'no-cors',body:b})}
 async function flush(){if(flush.busy)return;flush.busy=1;for(let i=0;i<300;i++){const q=getQ();if(!q.length)break;const d=q[0];try{await post(d)}catch(e){break}putQ(getQ().filter(x=>x.id!==d.id))}flush.busy=0}
-function sendResult(d){d.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);const q=getQ();q.push(d);putQ(q);flush()}
+function sendResult(d){d.s=SVC_ID;d.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);const q=getQ();q.push(d);putQ(q);flush()}
 setTimeout(flush,1500);addEventListener('online',flush);
 
 /* ---------- Moteur de jeu ---------- */
@@ -598,9 +598,11 @@ const LS=(()=>{const KEY='flashcards-classe-v1';let st=null;try{st=JSON.parse(lo
 
 /* ================= SERVICE (coffre Google de l'enseignante) ================= */
 const SVC_DEFAULT='AKfycbzKjvBXK9WQNLxW1fihzsBLPW_wtOG0Wa8s7KWFUpfYnZOCxuW-jOyG6DqQDF5hr0zuKw';
-const SVC_ID=(()=>{let p='';try{p=new URLSearchParams(location.search).get('s')||''}catch(e){}
-  try{if(/^[A-Za-z0-9_-]{20,}$/.test(p))localStorage.setItem('fc-svc',p);p=p||localStorage.getItem('fc-svc')||''}catch(e){}
-  return /^[A-Za-z0-9_-]{20,}$/.test(p)?p:SVC_DEFAULT})();
+const svcFrom=u=>{const m=String(u||'').trim().match(/^(?:https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/)?([A-Za-z0-9_-]{20,})(?:\/exec)?\/?$/);return m?m[1]:''};
+const SVC_ID=(()=>{let p='';try{p=new URLSearchParams(location.search).get('s')||''}catch(e){}return svcFrom(p)||SVC_DEFAULT})();
+const TK='fc-tcode-'+SVC_ID;
+const classLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+(id===SVC_DEFAULT?'':'?s='+id);
+const qrImg=u=>'https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data='+encodeURIComponent(u);
 const SVC_URL='https://script.google.com/macros/s/'+SVC_ID+'/exec';
 const MAT_DOM=[['Mathématiques',['Nombres et opérations','Grandeurs','Géométrie','Traitement de données']],['Français',['Lire','Écrire']],['FHGES',['Histoire','Géographie','Économique et sociale']],['FMTTN',['Numérique']],['Sciences',['Sciences']]];
 function applyData(d){if(!d||!Array.isArray(d.cards))return;
@@ -616,22 +618,29 @@ async function loadSvc(){let c=null;try{c=JSON.parse(localStorage.getItem('fc-sv
     if(j.ok&&j.data&&j.data.cards){try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(j.data))}catch(e){}applyData(j.data);return}}catch(e){}
   if(!c&&SVC_ID===SVC_DEFAULT){loadCfg();loadCards()}}
 const T={code:'',tab:'cartes',fd:'',fc:'',q:'',res:null,resEv:''};
-try{T.code=sessionStorage.getItem('fc-tcode')||''}catch(e){}
+try{T.code=sessionStorage.getItem(TK)||''}catch(e){}
 async function api(body,msg){toast(msg||'Enregistrement…');document.body.classList.add('busy');
   try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({...body,code:T.code})});const j=await r.json();
-    if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem('fc-tcode')}catch(e){}toast('Code refusé. Reconnecte-toi.');tLogin();return null}toast('Erreur : '+j.err);return null}
+    if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}toast('Code refusé. Reconnecte-toi.');tLogin();return null}toast('Erreur : '+j.err);return null}
     if(j.data&&j.data.cards){try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(j.data))}catch(e){}applyData(j.data)}
     toast(msg?'C\'est fait.':'Enregistré ✓');return j}
   catch(e){toast("Pas de connexion au tableau. Réessaie.");return null}
   finally{document.body.classList.remove('busy')}}
-function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form>`);
-  $('#tlx').onclick=close;
+function tSetup(){modal(`<h3>Relier l'application à mon tableau</h3><p class="small muted">Colle ici l'adresse de l'application Web que Google t'a donnée (elle commence par https://script.google.com/macros/s/… et finit par /exec).</p><form id="tsf" class="tform"><input id="tsu" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" aria-label="Adresse de l'application Web"><p class="small" id="tse" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tsx">Annuler</button><button>Vérifier et relier</button></div></form>`);
+  $('#tsx').onclick=close;
+  $('#tsf').onsubmit=async e=>{e.preventDefault();const id=svcFrom($('#tsu').value);if(!id){$('#tse').textContent="Ce n'est pas la bonne adresse. Elle doit commencer par https://script.google.com/macros/s/ et finir par /exec.";return}
+    $('#tse').style.color='';$('#tse').textContent='Vérification… (cela peut prendre 10 secondes)';
+    try{const r=await fetch('https://script.google.com/macros/s/'+id+'/exec?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok||!j.data||!j.data.cards)throw 0;
+      const link=classLink(id);modal(`<h3>C'est relié ✓</h3><p>Ton tableau contient <b>${j.data.cards.length} cartes</b>.</p><p><b>Voici le lien de ta classe</b> : garde-le précieusement, c'est lui qu'il faudra ouvrir (sur ton ordinateur et sur les tablettes).</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="200" height="200" style="background:#fff;border-radius:12px"></p><div class="acts"><a href="${esc(link)}"><button type="button">Ouvrir ma classe</button></a></div>`)}
+    catch(x){$('#tse').style.color='var(--cor)';$('#tse').textContent="Je n'arrive pas à lire ce tableau. Vérifie que le déploiement est bien une « Application Web » avec l'accès « Tout le monde », puis réessaie."}}}
+function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form><p class="small" style="margin-top:14px;text-align:center"><a href="#" id="tlnew">Nouvelle enseignante ? Relier l'application à mon tableau</a></p>`);
+  $('#tlx').onclick=close;$('#tlnew').onclick=e=>{e.preventDefault();tSetup()};
   $('#tlf').onsubmit=async e=>{e.preventDefault();const c=$('#tlc').value.trim();if(!c)return;$('#tle').textContent='Vérification…';
     try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({a:'login',code:c})});const j=await r.json();
       if(!j.ok){$('#tle').textContent=j.err==='code'?'Ce code ne correspond pas.':'Erreur : '+j.err;return}
-      T.code=c;try{sessionStorage.setItem('fc-tcode',c);if($('#tlr').checked)localStorage.setItem('fc-tcode',c)}catch(e){}close();tOpen()}
+      T.code=c;try{sessionStorage.setItem(TK,c);if($('#tlr').checked)localStorage.setItem(TK,c)}catch(e){}close();tOpen()}
     catch(x){$('#tle').textContent='Pas de connexion. Vérifie Internet.'}}}
-function tOpen(){if(!T.code){try{T.code=localStorage.getItem('fc-tcode')||''}catch(e){}}if(!T.code)return tLogin();show('vT');renderT()}
+function tOpen(){if(!T.code){try{T.code=localStorage.getItem(TK)||''}catch(e){}}if(!T.code)return tLogin();show('vT');renderT()}
 $('#btnProf').classList.remove('hide');$('#btnProf').textContent='Espace enseignante';
 $('#btnProf').onclick=()=>{if(S.view==='vT'){$('#tBack').click();return}tOpen()};
 $('#tBack').onclick=()=>{if(getName()){renderKid();show('vKid')}else showName()};
@@ -707,13 +716,13 @@ function tResDraw(){const R=T.res;if(!R)return;const test=n=>/^\s*t\s*e\s*s\s*t/
     return`<tr><td><b>${esc(n)}</b><br><small class="muted">${esc(L[L.length-1].date)}</small></td><td class="p" style="background:${pctCol(t?ok/t:null)}">${ok}/${t}</td><td>${L.map(x=>`${esc(x.ch)} : ${x.ok}/${x.n}`).join('<br>')}</td><td>${L.map(x=>x.err).filter(Boolean).map(x=>esc(x).replace(/ \| /g,'<br>')).join('<br>')||'<span class="muted">aucune</span>'}</td></tr>`}).join('')}</table></div>`:'<p class="muted">Aucune évaluation passée pour l\'instant.</p>'}
   <p class="small muted" style="margin-top:12px">Les prénoms qui commencent par « TEST » ne sont pas affichés. <button class="soft" id="tRr" type="button">Actualiser</button></p>`;
   const s=$('#tRe');if(s)s.onchange=e=>{T.resEv=e.target.value;tResDraw()};$('#tRr').onclick=tRes}
-function tParam(){const link=location.origin+location.pathname.replace(/[^/]*$/,'')+'?s='+SVC_ID;
-  $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Lien des tablettes de la classe</b><p class="small muted">C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad.</p><input readonly value="${esc(link)}" onclick="this.select()"></div>
+function tParam(){const link=classLink(SVC_ID);
+  $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Lien des tablettes de la classe</b><p class="small muted">C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet.</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center;margin:12px 0 0"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="220" height="220" style="background:#fff;border-radius:12px"><br><a href="${esc(qrImg(link))}" target="_blank" rel="noopener">Ouvrir le QR code en grand (pour l'enregistrer ou l'imprimer)</a></p></div>
   <form id="tpf" class="tnote"><b>Changer le code de l'espace enseignante</b><label>Nouveau code<input id="tpN" type="password" autocomplete="new-password" minlength="3"></label><label>Encore une fois<input id="tpN2" type="password" autocomplete="new-password"></label><div class="acts"><button>Changer le code</button></div></form>
   <div class="tnote"><button type="button" class="soft" id="tpOut">Se déconnecter sur cet appareil</button></div></div>`;
   $('#tpf').onsubmit=async e=>{e.preventDefault();const a=$('#tpN').value.trim(),b=$('#tpN2').value.trim();if(a.length<3){toast('Au moins 3 caractères.');return}if(a!==b){toast('Les deux codes sont différents.');return}
-    const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem('fc-tcode',a);if(localStorage.getItem('fc-tcode'))localStorage.setItem('fc-tcode',a)}catch(x){}toast('Nouveau code enregistré ✓')}};
-  $('#tpOut').onclick=()=>{T.code='';try{sessionStorage.removeItem('fc-tcode');localStorage.removeItem('fc-tcode')}catch(e){}$('#tBack').click();toast('Déconnectée.')}}
+    const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem(TK,a);if(localStorage.getItem(TK))localStorage.setItem(TK,a)}catch(x){}toast('Nouveau code enregistré ✓')}};
+  $('#tpOut').onclick=()=>{T.code='';try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}$('#tBack').click();toast('Déconnectée.')}}
 
 {S.db=LS.db;const db=S.db;
   db.collection('cards').onSnapshot(s=>{if(S.ext){S.got.cards=1;return}S.all=s.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.q&&c.a).sort((a,b)=>(a.o||0)-(b.o||0));applyVis();S.got.cards=1;refresh()});
