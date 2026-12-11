@@ -263,7 +263,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div id="pBody"></div>
 </section>
 <section id="vT" class="wrap hide">
-  <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Espace enseignante</h2><button class="soft" id="tBack" type="button">← Retour aux jeux</button></div>
+  <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Espace enseignante</h2><span id="tSync" class="small muted" aria-live="polite" style="margin-left:auto;margin-right:12px"></span><button class="soft" id="tBack" type="button">← Retour aux jeux</button></div>
   <div class="ttabs" id="tTabs">
     <button data-tt="cartes" aria-selected="true">Cartes</button>
     <button data-tt="chapitres" aria-selected="false">Chapitres visibles</button>
@@ -592,6 +592,7 @@ function pReglages(){$('#pBody').innerHTML=`<div class="cols"><div class="panel"
 
 /* ---------- Données ---------- */
 function refresh(){$('#appTitle').textContent='Je sais ! Je joue !';
+  if(window.__PROF)return;
   if(S.view==='vLoad'&&S.got.cards&&S.got.eleves){S.me=meKey();if(S.me!=='local'&&!S.prog[S.me]&&S.prog.local){S.prog[S.me]=S.prog.local;save('progres/'+S.me,S.prog.local).catch(()=>{})}if(getName()){renderKid();show('vKid')}else showName()}
   else if(S.view==='vKid')renderKid();else if(S.view==='vProf'&&!document.querySelector('#modal:not(.hide)')&&document.activeElement?.id!=='cs')renderProf()}
 const LS=(()=>{const KEY='flashcards-classe-v1';let st=null;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
@@ -631,7 +632,7 @@ function applyData(d){if(!d||!Array.isArray(d.cards))return;
   S.evName=String(d.evName||'').trim();S.evUse=d.evUse!==false;S.evRand=(d.rand||[]).filter(x=>x[0]&&Number(x[1])>0).map(x=>[x[0],Number(x[1])]);
   S.hidden=new Set((d.chapitres||[]).filter(x=>x[3]===false).map(x=>norm(x[2])));
   applyVis();S.got.cards=1;try{applyDeco(d.theme||'auto')}catch(e){}
-  if(S.view==='vKid')renderKid();else if(S.view==='vLoad')refresh();else if(S.view==='vT'&&!document.querySelector('#modal:not(.hide)'))renderT()}
+  if(S.view==='vKid')renderKid();else if(S.view==='vLoad')refresh();else if(S.view==='vT'&&T.code&&!document.querySelector('#modal:not(.hide)'))renderT()}
 async function loadSvc(){let c=null;try{c=JSON.parse(localStorage.getItem('fc-svc-data-'+SVC_ID)||'null')}catch(e){}
   if(c)applyData(c);
   try{const r=await fetch(SVC_URL+'?t='+Date.now(),{cache:'no-store'});const j=await r.json();
@@ -639,6 +640,13 @@ async function loadSvc(){let c=null;try{c=JSON.parse(localStorage.getItem('fc-sv
   if(!c&&SVC_ID===SVC_DEFAULT){loadCfg();loadCards()}}
 const T={code:'',tab:'cartes',fd:'',fc:'',q:'',res:null,resEv:''};
 try{T.code=sessionStorage.getItem(TK)||''}catch(e){}
+let bgQ=Promise.resolve(),bgN=0;
+const saveSvcCache=()=>{try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(S.svc))}catch(e){}};
+function apiBg(body){bgN++;const ind=$('#tSync');if(ind)ind.textContent='Enregistrement…';
+  bgQ=bgQ.then(async()=>{try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({...body,code:T.code})});const j=await r.json();
+      if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}tLogin()}else toast('Pas enregistré : '+j.err);loadSvc()}}
+    catch(e){toast("Pas de connexion : la modification n'a pas été enregistrée.");loadSvc()}
+    finally{bgN--;const i=$('#tSync');if(i)i.textContent=bgN?'Enregistrement…':'✓ Enregistré'}});}
 async function api(body,msg){toast(msg||'Enregistrement…');document.body.classList.add('busy');
   try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({...body,code:T.code})});const j=await r.json();
     if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}toast('Code refusé. Reconnecte-toi.');tLogin();return null}toast('Erreur : '+j.err);return null}
@@ -661,11 +669,12 @@ function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre
       if(!j.ok){$('#tle').textContent=j.err==='code'?'Ce code ne correspond pas.':'Erreur : '+j.err;return}
       T.code=c;try{sessionStorage.setItem(TK,c);if($('#tlr').checked)localStorage.setItem(TK,c)}catch(e){}close();tOpen()}
     catch(x){$('#tle').textContent='Pas de connexion. Vérifie Internet.'}}}
-function tOpen(){if(!T.code){try{T.code=localStorage.getItem(TK)||''}catch(e){}}if(!T.code)return tLogin();show('vT');renderT()}
-if(MODE==='prof'){$('#btnProf').classList.remove('hide');$('#btnProf').textContent='Espace enseignante';document.title='Je sais ! Je joue ! – Espace enseignante';
-$('#btnProf').onclick=()=>{if(S.view==='vT'){$('#tBack').click();return}tOpen()}}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
+function tOpen(){if(!T.code){try{T.code=localStorage.getItem(TK)||''}catch(e){}}
+  if(!T.code){if(MODE==='prof'){show('vT');document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected','false'));$('#tBody').innerHTML='<div class="tnote" style="text-align:center;padding:30px"><p style="font-size:18px">Bienvenue dans ton Espace enseignante.</p><button type="button" id="tLog">Entrer mon code</button></div>';$('#tLog').onclick=tLogin}return tLogin()}
+  show('vT');renderT()}
+if(MODE==='prof'){window.__PROF=1;$('#btnProf').classList.add('hide');$('#tBack').classList.add('hide');document.title='Je sais ! Je joue ! – Espace enseignante';show('vT')}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
 $('#tBack').onclick=()=>{if(getName()){renderKid();show('vKid')}else showName()};
-$('#tTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;T.tab=b.dataset.tt;renderT()});
+$('#tTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;if(!T.code)return tLogin();T.tab=b.dataset.tt;renderT()});
 function renderT(){document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tt===T.tab));
   ({cartes:tCartes,chapitres:tChapitres,eval:tEval,res:tRes,param:tParam})[T.tab]()}
 const tCards=()=>S.all.filter(c=>c.src);
@@ -683,7 +692,9 @@ function tCartes(){const all=tCards();const chs=[...new Set(all.filter(c=>!T.fd|
   const byId=id=>all.find(c=>c.id===id);
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>tEdit(byId(b.dataset.ed)));
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=byId(b.dataset.del);ask('Supprimer la carte « '+c.q.slice(0,60)+' » ?',()=>api({a:'supprimer',t:c.src.t,r:c.src.r}))});
-  document.querySelectorAll('[data-ev]').forEach(b=>b.onchange=()=>{const c=byId(b.dataset.ev);api({a:'coche',t:c.src.t,r:c.src.r,v:b.checked})})}
+  document.querySelectorAll('[data-ev]').forEach(b=>b.onchange=()=>{const c=byId(b.dataset.ev);const v=b.checked;
+    c.ev=v?['@coche']:undefined;c.src.ev=v;const sc=S.svc&&S.svc.cards.find(x=>x.t===c.src.t&&x.r===c.src.r);if(sc)sc.ev=v;saveSvcCache();
+    apiBg({a:'coche',t:c.src.t,r:c.src.r,v})})}
 function tEdit(c){const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q:'',a:'',sh:'',qi:'',ai:'',ev:'FALSE'};
   const keys=Object.keys(IMG);const imgSel=(id,v)=>`<select id="${id}"><option value="">Aucune</option>${keys.map(k=>`<option ${k===v?'selected':''}>${esc(k)}</option>`).join('')}${v&&!keys.includes(v)?`<option selected>${esc(v)}</option>`:''}<option value="@url">Lien vers une image…</option></select>`;
   const chFor=d=>[...new Set(tCards().filter(x=>x.d===d).map(x=>x.c))];
@@ -705,7 +716,9 @@ function tEdit(c){const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q
 function tChapitres(){const ch=(S.svc&&S.svc.chapitres)||[];const cnt={};tCards().forEach(c=>cnt[c.c]=(cnt[c.c]||0)+1);
   $('#tBody').innerHTML=`<p class="muted">Coche les chapitres que les enfants peuvent réviser. Un chapitre décoché disparaît des jeux et du tirage au hasard des évaluations.</p>`+
   MAT_DOM.map(([m,ds])=>{const rows=ch.filter(x=>x[0]===m||ds.includes(x[1]));if(!rows.length)return'';return`<div class="tgroup"><h3>${esc(m)}</h3>${rows.map(x=>`<label class="tch"><input type="checkbox" data-chv="${esc(x[2])}" ${x[3]?'checked':''}><span>${esc(x[2])}</span><small>${esc(x[1])} · ${cnt[x[2]]||0} carte${(cnt[x[2]]||0)>1?'s':''}</small></label>`).join('')}</div>`}).join('');
-  document.querySelectorAll('[data-chv]').forEach(b=>b.onchange=()=>api({a:'chapitre',c:b.dataset.chv,v:b.checked}))}
+  document.querySelectorAll('[data-chv]').forEach(b=>b.onchange=()=>{const ch=b.dataset.chv,v=b.checked;
+    (S.svc.chapitres||[]).forEach(x=>{if(x[2]===ch)x[3]=v});if(v)S.hidden.delete(norm(ch));else S.hidden.add(norm(ch));applyVis();saveSvcCache();
+    apiBg({a:'chapitre',c:ch,v})})}
 function tEval(){const d=S.svc||{};const rand=Object.fromEntries((d.rand||[]).map(x=>[x[0],Number(x[1])||0]));const nChecked=tCards().filter(c=>c.ev&&c.ev.includes('@coche')).length;
   const prev=[...evalList()].find(([n])=>n===(S.evName||'Évaluation'));
   $('#tBody').innerHTML=`<form class="tform" id="tvf">
@@ -720,11 +733,14 @@ function tEval(){const d=S.svc||{};const rand=Object.fromEntries((d.rand||[]).ma
       <p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="soft" id="ppGo">🖨 Version papier</button><button type="button" class="soft" id="ppCor">🖨 Corrigé</button></p></div>`:''}
     <div class="acts"><button type="button" class="bad" id="tvStop">Arrêter l'évaluation</button><button>Enregistrer et proposer</button></div></form>`;
   if(prev){$('#ppGo').onclick=()=>paperEval(prev[0],prev[1],$('#ppT').value,0);$('#ppCor').onclick=()=>paperEval(prev[0],prev[1],$('#ppT').value,1)}
-  $('#tvClr').onclick=()=>ask('Décocher toutes les cartes « Éval » ?',()=>api({a:'evaluation',decocher:true}),'Tout décocher');
-  $('#tvStop').onclick=()=>ask("Arrêter l'évaluation ? Les enfants ne la verront plus.",()=>api({a:'evaluation',use:false,decocher:true,rand:Object.fromEntries(MAT_DOM.map(([m])=>[m,0]))}),'Arrêter');
+  const evLocal=b=>{const d=S.svc;if(!d)return;if(b.nom!==undefined)d.evName=b.nom;if(b.use!==undefined)d.evUse=b.use;if(b.rand)d.rand=(d.rand||[]).map(([m,n])=>[m,b.rand[m]!==undefined?b.rand[m]:n]);
+    if(b.decocher){d.cards.forEach(c=>c.ev=false);S.all.forEach(c=>{if(c.src){c.src.ev=false;if(c.ev)c.ev=c.ev.filter(x=>x!=='@coche');if(c.ev&&!c.ev.length)delete c.ev}})}
+    S.evName=String(d.evName||'').trim();S.evUse=d.evUse!==false;S.evRand=(d.rand||[]).filter(x=>x[0]&&Number(x[1])>0).map(x=>[x[0],Number(x[1])]);saveSvcCache();apiBg({a:'evaluation',...b});tEval()};
+  $('#tvClr').onclick=()=>ask('Décocher toutes les cartes « Éval » ?',()=>{evLocal({decocher:true});toast('Toutes les cartes sont décochées.')},'Tout décocher');
+  $('#tvStop').onclick=()=>ask("Arrêter l'évaluation ? Les enfants ne la verront plus.",()=>{evLocal({use:false,decocher:true,rand:Object.fromEntries(MAT_DOM.map(([m])=>[m,0]))});toast("L'évaluation est arrêtée.")},'Arrêter');
   $('#tvf').onsubmit=e=>{e.preventDefault();const rnd={};document.querySelectorAll('[data-rn]').forEach(i=>rnd[i.dataset.rn]=Math.max(0,parseInt(i.value,10)||0));
     const nom=$('#tvN').value.trim();if(!nom){toast("Donne un nom à l'évaluation.");return}
-    api({a:'evaluation',nom,use:$('#tvU').checked,rand:rnd})}}
+    evLocal({nom,use:$('#tvU').checked,rand:rnd});toast("C'est enregistré : l'évaluation est proposée aux enfants.")}}
 const pctCol=p=>p==null?'transparent':`hsl(${Math.round(p*120)} 70% ${document.documentElement.dataset.theme==='dark'?'30%':'82%'})`;
 async function tRes(){$('#tBody').innerHTML='<p class="muted">Chargement des résultats…</p>';
   const j=await api({a:'resultats'},'Chargement des résultats…');if(!j)return;T.res=j.data;tResDraw()}
@@ -836,8 +852,8 @@ function tParam(){const link=classLink(SVC_ID);
   <div class="tnote"><button type="button" class="soft" id="tpOut">Se déconnecter sur cet appareil</button></div></div>`;
   $('#tpf').onsubmit=async e=>{e.preventDefault();const a=$('#tpN').value.trim(),b=$('#tpN2').value.trim();if(a.length<3){toast('Au moins 3 caractères.');return}if(a!==b){toast('Les deux codes sont différents.');return}
     const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem(TK,a);if(localStorage.getItem(TK))localStorage.setItem(TK,a)}catch(x){}toast('Nouveau code enregistré ✓')}};
-  $('#tpTh').onchange=e=>{applyDeco(e.target.value);api({a:'theme',v:e.target.value})};
-  $('#tpOut').onclick=()=>{T.code='';try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}$('#tBack').click();toast('Déconnectée.')}}
+  $('#tpTh').onchange=e=>{applyDeco(e.target.value);if(S.svc)S.svc.theme=e.target.value;saveSvcCache();apiBg({a:'theme',v:e.target.value})};
+  $('#tpOut').onclick=()=>{T.code='';try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}if(MODE==='prof')tOpen();else $('#tBack').click();toast('Déconnectée.')}}
 
 
 /* ================= DÉCOR PAR PÉRIODE DE L'ANNÉE ================= */
@@ -889,7 +905,7 @@ applyDeco('auto');
 
 {S.db=LS.db;const db=S.db;
   db.collection('cards').onSnapshot(s=>{if(S.ext){S.got.cards=1;return}S.all=s.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.q&&c.a).sort((a,b)=>(a.o||0)-(b.o||0));applyVis();S.got.cards=1;refresh()});
-  loadSvc();loadEleves();if(MODE==='prof')setTimeout(tOpen,60);
+  loadSvc();loadEleves();if(MODE==='prof')tOpen();
   db.collection('eleves').onSnapshot(s=>{S.eleves=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));S.got.eleves=1;refresh()});
   db.collection('progres').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());S.prog=m;if(S.view!=='vGame'&&S.view!=='vEnd')refresh()});
   db.doc('config/app').onSnapshot(s=>{if(s.exists){const d=s.data();S.cfg={pin:'1234',actifs:[],titre:'',...d,actifs:Array.isArray(d.actifs)?d.actifs:[]}}refresh()});
