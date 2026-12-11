@@ -712,7 +712,11 @@ function tEval(){const d=S.svc||{};const rand=Object.fromEntries((d.rand||[]).ma
     <div class="tnote"><b>Cartes tirées au hasard</b> <span class="help">(seulement dans les chapitres visibles, les mêmes pour tous les enfants)</span>
     ${MAT_DOM.map(([m])=>`<label style="display:flex;align-items:center;gap:10px;margin-top:8px"><span style="flex:1">${esc(m)}</span><input type="number" min="0" max="50" data-rn="${esc(m)}" value="${rand[m]||0}" style="width:90px"></label>`).join('')}</div>
     <p class="muted">Évaluation actuellement proposée aux enfants : <b>${prev?esc(prev[0])+' · '+prev[1].length+' questions':'aucune'}</b></p>
+    ${prev?`<div class="tnote"><b>Version papier</b><p class="small muted" style="margin:4px 0 8px">Les mêmes questions, mises en page comme ta fiche d'évaluation, à imprimer.</p>
+      <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:none">Type :</span><select id="ppT" style="width:auto"><option value="som">Sommative (avec points)</option><option value="for">Formative (sans points, avec appréciation)</option></select></label>
+      <p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="soft" id="ppGo">🖨 Version papier</button><button type="button" class="soft" id="ppCor">🖨 Corrigé</button></p></div>`:''}
     <div class="acts"><button type="button" class="bad" id="tvStop">Arrêter l'évaluation</button><button>Enregistrer et proposer</button></div></form>`;
+  if(prev){$('#ppGo').onclick=()=>paperEval(prev[0],prev[1],$('#ppT').value,0);$('#ppCor').onclick=()=>paperEval(prev[0],prev[1],$('#ppT').value,1)}
   $('#tvClr').onclick=()=>ask('Décocher toutes les cartes « Éval » ?',()=>api({a:'evaluation',decocher:true}),'Tout décocher');
   $('#tvStop').onclick=()=>ask("Arrêter l'évaluation ? Les enfants ne la verront plus.",()=>api({a:'evaluation',use:false,decocher:true,rand:Object.fromEntries(MAT_DOM.map(([m])=>[m,0]))}),'Arrêter');
   $('#tvf').onsubmit=e=>{e.preventDefault();const rnd={};document.querySelectorAll('[data-rn]').forEach(i=>rnd[i.dataset.rn]=Math.max(0,parseInt(i.value,10)||0));
@@ -728,15 +732,20 @@ function tResDraw(){const R=T.res;if(!R)return;const test=n=>/^\s*t\s*e\s*s\s*t/
   const glob=n=>{const L=J.filter(y=>y.nom===n);const ok=L.reduce((s,y)=>s+y.ok,0),t=L.reduce((s,y)=>s+y.n,0);return t?`<td class="p" style="background:${pctCol(ok/t)}">${Math.round(ok/t*100)}%</td>`:'<td class="p">–</td>'};
   const E=R.evals.filter(x=>!test(x.nom));const evs=[...new Set(E.map(x=>x.ev))].reverse();if(!evs.includes(T.resEv))T.resEv=evs[0]||'';
   const EL=E.filter(x=>x.ev===T.resEv);const en=[...new Set(EL.map(x=>x.nom))].sort((a,b)=>a.localeCompare(b,'fr'));
-  $('#tBody').innerHTML=`<p class="small muted">Clique sur le prénom d'un élève pour voir le détail de ses réussites et de ses erreurs.</p><h3>Entraînement (jeux)</h3>${noms.length?`<div class="rwrap"><table class="rtab"><tr><th>Élève</th><th>Global</th>${chs.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${noms.map(n=>`<tr><td><button class="lnk" data-pupil="${esc(n)}">${esc(n)}</button></td>${glob(n)}${chs.map(c=>cell(n,c)).join('')}</tr>`).join('')}</table></div>`:'<p class="muted">Pas encore de résultats.</p>'}
+  $('#tBody').innerHTML=`<p class="small muted">Clique sur le prénom d'un élève pour voir le détail de ses réussites et de ses erreurs.</p><h3>Entraînement (jeux)</h3>${noms.length?`<div class="rwrap" id="rwJ"><table class="rtab"><tr><th>Élève</th><th>Global</th>${chs.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${noms.map(n=>`<tr><td><button class="lnk" data-pupil="${esc(n)}">${esc(n)}</button></td>${glob(n)}${chs.map(c=>cell(n,c)).join('')}</tr>`).join('')}</table></div>`:'<p class="muted">Pas encore de résultats.</p>'}
   <h3 style="margin-top:24px">Évaluations</h3>${evs.length?`<div class="bar"><select id="tRe">${evs.map(v=>`<option ${v===T.resEv?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
-  <div class="rwrap"><table class="rtab"><tr><th>Élève</th><th>Réussite</th><th>Par chapitre</th><th>Erreurs (question → réponse donnée)</th></tr>${en.map(n=>{const L=EL.filter(x=>x.nom===n);const ok=L.reduce((s,x)=>s+x.ok,0),t=L.reduce((s,x)=>s+x.n,0);
+  <div class="rwrap" id="rwE"><table class="rtab"><tr><th>Élève</th><th>Réussite</th><th>Par chapitre</th><th>Erreurs (question → réponse donnée)</th></tr>${en.map(n=>{const L=EL.filter(x=>x.nom===n);const ok=L.reduce((s,x)=>s+x.ok,0),t=L.reduce((s,x)=>s+x.n,0);
     return`<tr><td><button class="lnk" data-pupil="${esc(n)}">${esc(n)}</button><br><small class="muted">${esc(L[L.length-1].date)}</small></td><td class="p" style="background:${pctCol(t?ok/t:null)}">${ok}/${t}</td><td>${L.map(x=>`${esc(x.ch)} : ${x.ok}/${x.n}`).join('<br>')}</td><td>${L.flatMap(x=>revParse(x.err).miss).map(esc).join('<br>')||'<span class="muted">aucune</span>'}</td></tr>`}).join('')}</table></div>`:'<p class="muted">Aucune évaluation passée pour l\'instant.</p>'}
   <p class="small muted" style="margin-top:12px">Les prénoms qui commencent par « TEST » ne sont pas affichés. <button class="soft" id="tRr" type="button">Actualiser</button></p>
+  <div class="tnote" style="margin-top:20px"><b>Imprimer</b><p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="soft" id="tPrC" type="button">🖨 Tableau de la classe</button><button class="soft" id="tPrE" type="button" ${evs.length?'':'disabled'}>🖨 Résultats de l'évaluation « ${esc(T.resEv||'')} »</button><button class="soft" id="tPrA" type="button" ${noms.length||en.length?'':'disabled'}>🖨 Une fiche par élève</button></p></div>
   <div class="tnote" style="margin-top:20px"><b>Fin d'année</b><p class="small muted" style="margin:4px 0 8px">Efface tous les résultats pour repartir à zéro avec une nouvelle classe.</p><button class="bad" id="tWipe" type="button">Tout effacer…</button></div>`;
   const s=$('#tRe');if(s)s.onchange=e=>{T.resEv=e.target.value;tResDraw()};$('#tRr').onclick=tRes;
-  document.querySelectorAll('[data-pupil]').forEach(b=>b.onclick=()=>tPupil(b.dataset.pupil));$('#tWipe').onclick=tWipe}
-function tPupil(nom){const R=T.res;const lines=(R.lignes||[]).filter(x=>x.nom===nom),E=R.evals.filter(x=>x.nom===nom);
+  document.querySelectorAll('[data-pupil]').forEach(b=>b.onclick=()=>tPupil(b.dataset.pupil));$('#tWipe').onclick=tWipe;
+  const tab=id=>{const x=document.getElementById(id);return x?x.innerHTML.replace(/<button class="lnk"[^>]*>([^<]*)<\/button>/g,'<b>$1</b>'):''};const tabs=[tab('rwJ'),tab('rwE')];
+  $('#tPrC').onclick=()=>printDoc('Résultats de la classe',`<div class="sheet"><h1>Résultats de la classe – entraînement</h1><p class="sub">${new Date().toLocaleDateString('fr-BE')}</p>${tabs[0]||'<p>Pas encore de résultats.</p>'}</div>`,1);
+  $('#tPrE').onclick=()=>printDoc('Évaluation '+T.resEv,`<div class="sheet"><h1>Évaluation : ${esc(T.resEv)}</h1><p class="sub">${new Date().toLocaleDateString('fr-BE')}</p>${tabs[1]||''}</div>`);
+  $('#tPrA').onclick=()=>{const all=[...new Set([...noms,...E.map(x=>x.nom)])].sort((a,b)=>a.localeCompare(b,'fr'));printDoc('Fiches élèves',all.map(n=>`<div class="sheet pb">${pupilBody(n,1)}</div>`).join(''))}}
+function pupilBody(nom,forPrint){const R=T.res;const lines=(R.lignes||[]).filter(x=>x.nom===nom),E=R.evals.filter(x=>x.nom===nom);
   const order=((S.svc&&S.svc.chapitres)||[]).map(x=>x[2]);const byCh={};let unknown=0;
   const add=(L,src)=>L.forEach(x=>{const c=(byCh[x.ch]=byCh[x.ch]||{ok:0,n:0,hit:{},miss:{},evOk:0,evN:0});if(src==='j'){c.ok+=x.ok;c.n+=x.n}else{c.evOk+=x.ok;c.evN+=x.n}
     const p=revParse(x.err);if(!p.known&&x.ok>0)unknown=1;p.hit.forEach(q=>c.hit[q]=(c.hit[q]||0)+1);p.miss.forEach(q=>c.miss[q]=(c.miss[q]||0)+1)});
@@ -746,14 +755,15 @@ function tPupil(nom){const R=T.res;const lines=(R.lignes||[]).filter(x=>x.nom===
   const list=(o,cls)=>{const k=Object.entries(o).sort((a,b)=>b[1]-a[1]);return k.length?`<ul class="pl ${cls}">${k.map(([q,n])=>`<li>${esc(q)}${cnt(n)}</li>`).join('')}</ul>`:'<p class="muted small">—</p>'};
   const chs=Object.keys(byCh).sort((a,b)=>(order.indexOf(a)+1||999)-(order.indexOf(b)+1||999));
   const evs=[...new Set(E.map(x=>x.ev))];
-  modal(`<h3>${esc(nom)}</h3><p>Entraînement : <b>${t?Math.round(ok/t*100)+' %':'–'}</b> de bonnes réponses${t?` (${ok}/${t})`:''}${evs.length?` · Évaluations : ${evs.map(v=>{const L=E.filter(x=>x.ev===v);const a=L.reduce((s,x)=>s+x.ok,0),b=L.reduce((s,x)=>s+x.n,0);return`${esc(v)} <b>${a}/${b}</b>`}).join(', ')}`:''}</p>
-   ${unknown?'<p class="small muted">Les réussites détaillées sont enregistrées depuis le 10 décembre : les parties plus anciennes ne comptent que dans le taux.</p>':''}
+  return`<h3>${esc(nom)}</h3><p>Entraînement : <b>${t?Math.round(ok/t*100)+' %':'–'}</b> de bonnes réponses${t?` (${ok}/${t})`:''}${evs.length?` · Évaluations : ${evs.map(v=>{const L=E.filter(x=>x.ev===v);const a=L.reduce((s,x)=>s+x.ok,0),b=L.reduce((s,x)=>s+x.n,0);return`${esc(v)} <b>${a}/${b}</b>`}).join(', ')}`:''}</p>
+   ${unknown&&!forPrint?'<p class="small muted">Les réussites détaillées sont enregistrées depuis le 10 décembre : les parties plus anciennes ne comptent que dans le taux.</p>':''}
    <div class="pwrap">${chs.map(ch=>{const c=byCh[ch];const p=c.n?c.ok/c.n:null;return`<div class="pch"><div class="pchh"><b>${esc(ch)}</b><span class="pp" style="background:${pctCol(p)}">${p==null?'–':Math.round(p*100)+' %'}</span>${c.evN?`<span class="small muted">éval : ${c.evOk}/${c.evN}</span>`:''}</div>
      <div class="pcols"><div><div class="pt ok">✓ Réussi</div>${list(c.hit,'ok')}</div><div><div class="pt ko">✗ Erreurs</div>${list(c.miss,'ko')}</div></div></div>`}).join('')||'<p class="muted">Pas encore de résultats.</p>'}</div>
-   <p class="small muted">(×3) = la même question réussie ou ratée 3 fois. Pour une erreur d'évaluation, la réponse donnée est après la flèche.</p>
-   <div class="acts" style="flex-wrap:wrap"><button class="soft" id="pRen">Renommer / fusionner</button><button class="bad" id="pDel">Supprimer cet élève</button><button id="pClose">Fermer</button></div>`);$('#pClose').onclick=close;
+   <p class="small muted">(×3) = la même question réussie ou ratée 3 fois. Pour une erreur d'évaluation, la réponse donnée est après la flèche.</p>`}
+function tPupil(nom){modal(pupilBody(nom)+`
+   <div class="acts" style="flex-wrap:wrap"><button class="soft" id="pPr">🖨 Imprimer</button><button class="soft" id="pRen">Renommer / fusionner</button><button class="bad" id="pDel">Supprimer cet élève</button><button id="pClose">Fermer</button></div>`);$('#pClose').onclick=close;
   $('#pDel').onclick=()=>ask(`Supprimer ${nom} et tous ses résultats ? Il disparaîtra de la page Résultats. (Ses lignes sont mises de côté dans l'onglet « Élèves supprimés » de ton tableau.)`,()=>tEleveAct({a:'eleveSupprimer',nom},`${nom} a été supprimé.`),'Supprimer');
-  $('#pRen').onclick=()=>tRename(nom);const m=$('#mBox');if(m)m.classList.add('wide')}
+  $('#pRen').onclick=()=>tRename(nom);$('#pPr').onclick=()=>printDoc('Résultats – '+nom,`<div class="sheet">${pupilBody(nom,1)}</div>`);const m=$('#mBox');if(m)m.classList.add('wide')}
 async function tEleveAct(body,msg){const j=await api(body,'Un instant…');if(!j)return;close();T.res=j.data;tResDraw();toast(msg)}
 function tRename(nom){const R=T.res;const autres=[...new Set([...(R.jeux||[]),...(R.evals||[])].map(x=>x.nom))].filter(n=>n!==nom).sort((a,b)=>a.localeCompare(b,'fr'));
   modal(`<h3>Renommer ${esc(nom)}</h3><p class="small muted">Écris le bon prénom. Si ce prénom existe déjà, les résultats des deux sont réunis (pratique pour « lina » et « Lina »).</p><form id="rnf" class="tform"><input id="rnv" list="rnl" value="${esc(nom)}" autocomplete="off" aria-label="Nouveau prénom"><datalist id="rnl">${autres.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${autres.length?`<p class="small">Fusionner avec : ${autres.map(n=>`<button type="button" class="soft" data-to="${esc(n)}" style="min-height:34px;padding:4px 10px;margin:2px">${esc(n)}</button>`).join('')}</p>`:''}<div class="acts"><button type="button" class="soft" id="rnx">Annuler</button><button>Enregistrer</button></div></form>`);
@@ -762,6 +772,60 @@ function tRename(nom){const R=T.res;const autres=[...new Set([...(R.jeux||[]),..
     const fus=autres.includes(v);ask(fus?`Réunir les résultats de « ${nom} » avec ceux de « ${v} » ?`:`Renommer « ${nom} » en « ${v} » ?`,()=>tEleveAct({a:'eleveRenommer',nom,vers:v},fus?`Résultats réunis sous « ${v} ».`:`Renommé en « ${v} ».`),fus?'Réunir':'Renommer')}}
 function tWipe(){modal(`<h3>Fin d'année : effacer tous les résultats</h3><p>Tous les résultats (jeux et évaluations) de tous les élèves disparaîtront de l'application. Les cartes, les chapitres et ton code ne changent pas.</p><p class="small muted">Par sécurité, les résultats sont d'abord copiés dans un nouvel onglet « Archive résultats » de ton tableau Google : tu pourras toujours les relire.</p><form id="wpf" class="tform"><label>Pour confirmer, écris <b>EFFACER</b><input id="wpv" autocomplete="off"></label><div class="acts"><button type="button" class="soft" id="wpx">Annuler</button><button class="bad">Tout effacer</button></div></form>`);
   $('#wpx').onclick=close;$('#wpf').onsubmit=e=>{e.preventDefault();if($('#wpv').value.trim().toUpperCase()!=='EFFACER'){toast('Écris EFFACER pour confirmer.');return}tEleveAct({a:'toutEffacer',confirmer:'EFFACER'},'Tous les résultats ont été effacés (copie gardée dans le tableau).')}}
+function printDoc(title,body,land){const w=window.open('','_blank');if(!w){toast("Autorise l'ouverture des fenêtres pour imprimer.");return}
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+  @page{size:A4 ${land?'landscape':'portrait'};margin:10mm}
+  body{margin:0;font:11pt/1.4 Arial,Helvetica,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar{position:sticky;top:0;background:#1e3a8a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;font-weight:700}
+  .bar button{font:inherit;padding:8px 16px;border:0;border-radius:10px;background:#ffcd3c;cursor:pointer}
+  .sheet{max-width:190mm;margin:0 auto;padding:6mm 0}${land?'.sheet{max-width:277mm}':''}
+  .pb{break-after:page}.pb:last-child{break-after:auto}
+  h1{font-size:16pt;margin:0 0 2px}h3{font-size:16pt;margin:0 0 6px}.sub{color:#555;margin:0 0 10px}
+  table{border-collapse:collapse;width:100%;font-size:9.5pt}td,th{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eee}
+  .p{text-align:center;white-space:nowrap}.muted{color:#666}.small{font-size:9pt}
+  .pch{border:1px solid #bbb;border-radius:8px;padding:6px 10px;margin:6px 0;break-inside:avoid}.pchh{display:flex;gap:10px;align-items:center}.pchh b{flex:1}
+  .pp{border-radius:6px;padding:1px 6px;font-weight:700}.pcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pt{font-weight:700;font-size:10pt}.pt.ok{color:#1f7a45}.pt.ko{color:#c0392b}.pl{margin:2px 0 0;padding-left:16px;font-size:10pt}
+  /* évaluation papier */
+  .hd{width:100%;border-collapse:collapse;font-size:11pt;margin-bottom:5mm}.hd td{border:1px solid #333;padding:5px 8px;vertical-align:middle}
+  .bub{display:inline-block;border:1.5px solid #333;border-radius:9px;padding:3px 10px;font-size:14pt;background:#fff;min-width:58px;text-align:center}
+  .ban{position:relative;background:#d9d9d9;border:1px solid #777;border-radius:8px;text-align:center;padding:4px;font-size:13pt;margin:6mm 0 4mm;break-after:avoid}
+  .ban .bub{position:absolute;right:0;top:100%;margin-top:2px;font-size:11pt;padding:2px 10px}
+  .cons{margin:5mm 0 3mm 3mm;text-decoration:underline;break-after:avoid}.cons b{font-weight:700}
+  .items{display:grid;grid-template-columns:1fr 1fr;column-gap:10mm;row-gap:3mm;margin-left:10mm}
+  .it{break-inside:avoid;font-family:"Script cole","Script Ecole 2","Comic Sans MS","Comic Neue",cursive;font-size:12pt}
+  .it.full{grid-column:1/-1}.it img{max-width:55mm;max-height:40mm;display:block;margin:2mm 0}
+  .ln{display:inline-block;border-bottom:1px solid #333;min-width:28mm;height:1.1em;vertical-align:baseline}
+  .lnf{display:block;border-bottom:1px solid #333;min-height:8mm;padding-top:2mm;box-sizing:border-box}
+  .cor{color:#c0392b;font-family:Arial,sans-serif;font-size:10.5pt;font-weight:700}
+  .app{border:1.5px solid #333;border-radius:8px;padding:6px 10px;margin:4mm 0;font-size:11pt;break-inside:avoid}
+  .app span{display:inline-block;margin-right:16px}
+  @media print{.bar{display:none}.sheet{padding:0}}
+  </style></head><body><div class="bar"><span style="flex:1">${esc(title)}</span><button onclick="print()">🖨 Imprimer</button></div>${body}</body></html>`);w.document.close()}
+function paperEval(nom,cards,type,cor){const som=type!=='for';
+  const MO=['Mathématiques','Français','FHGES','FMTTN','Sciences'];const byM=new Map();
+  cards.forEach(c=>{if(!byM.has(c.m))byM.set(c.m,new Map());const g=byM.get(c.m);if(!g.has(c.c))g.set(c.c,[]);g.get(c.c).push(c)});
+  const mats=[...byM.keys()].sort((a,b)=>(MO.indexOf(a)+1||99)-(MO.indexOf(b)+1||99));
+  const pts=c=>c.multi||1;const vf=c=>/^(vrai|faux)$/i.test(c.a);const calc=c=>/^[\d\s×xX*:÷+\-−=.,_…?()]+$/.test(c.q)&&/\d/.test(c.q);
+  const verb=L=>L.every(vf)?['Entoure','la bonne réponse']:L.every(c=>c.multi)?['Cite','']:L.every(calc)?['Complète','']:['Réponds','aux questions'];
+  const ans=c=>cor?`<span class="cor">${esc(String(c.a).replace(/\n/g,' – '))}</span>`:'';
+  const item=c=>{const pic=img(c.qi);const q=esc(c.q).replace(/\n/g,'<br>');
+    if(vf(c))return`<div class="it full">${q}<br>Vrai – Faux ${ans(c)}</div>`;
+    if(c.multi)return`<div class="it full">${q}${pic?`<img src="${esc(pic)}" alt="">`:''}${Array.from({length:c.multi},(_,i)=>`<span class="lnf">${cor&&c.raw[i]?`<span class="cor">${esc(c.raw[i])}</span>`:''}</span>`).join('')}</div>`;
+    if(calc(c)){const t=c.q.replace(/[=?\s]+$/,'');const lin=`<span class="ln">${cor?`<span class="cor">${esc(c.a)}</span>`:''}</span>`;
+      return`<div class="it">${/_{2,}|…|\.\.\./.test(t)?esc(t).replace(/_{2,}|…|\.\.\./,lin)+(cor?'':''):esc(t)+' = '+lin}</div>`}
+    const short=!pic&&c.q.length<26&&c.a.length<=22&&!c.a.includes('\n');
+    if(short)return`<div class="it">${q} <span class="ln">${cor?`<span class="cor">${esc(c.a)}</span>`:''}</span></div>`;
+    const n=c.a.length>90||c.a.includes('\n')?2:1;
+    return`<div class="it full">${q}${pic?`<img src="${esc(pic)}" alt="">`:''}${Array.from({length:n},(_,i)=>`<span class="lnf">${cor&&!i?ans(c):''}</span>`).join('')}</div>`};
+  const tot=cards.reduce((s,c)=>s+pts(c),0);
+  let body=`<table class="hd" style="table-layout:fixed"><colgroup><col style="width:54%"><col style="width:32%"><col style="width:14%"></colgroup><tr><td>Prénom : ______________________</td><td colspan="2">Date : ____ / ____ / ______</td></tr>
+   <tr><td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1">Je sais ! Je joue ! : ${esc(nom)}${cor?' – <b>CORRIGÉ</b>':''}</span>${som?`<span class="bub">/${tot}</span>`:''}</div></td><td class="p">Évaluation ${som?'sommative':'formative'}</td><td class="p">P5</td></tr></table>`;
+  for(const m of mats){const g=byM.get(m);const mp=[...g.values()].flat().reduce((s,c)=>s+pts(c),0);
+    body+=`<div class="ban">${esc(m)}${som?`<span class="bub">/${mp}</span>`:''}</div>`;let i=0;
+    for(const[ch,L]of g){i++;const[v,rest]=verb(L);body+=`<div class="cons">${i}. ${esc(ch)}. <b>${v}</b>${rest?' '+rest:''}.</div><div class="items">${L.map(item).join('')}</div>`}
+    if(!som)body+=`<div class="app"><b>Appréciation ${esc(m)} :</b> <span>☐ Acquis</span><span>☐ En cours d'acquisition</span><span>☐ Pas encore acquis</span><br><br>Commentaire : ______________________________________________________</div>`}
+  printDoc((cor?'Corrigé – ':'')+nom,`<div class="sheet">${body}</div>`)}
 function tParam(){const link=classLink(SVC_ID);
   $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Lien des tablettes de la classe</b><p class="small muted">C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet.</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center;margin:12px 0 0"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="220" height="220" style="background:#fff;border-radius:12px"><br><a href="${esc(qrImg(link))}" target="_blank" rel="noopener">Ouvrir le QR code en grand (pour l'enregistrer ou l'imprimer)</a></p></div>
   <div class="tnote"><b>Décor de l'application</b><p class="small muted">Le décor change tout seul au fil de l'année (rentrée, automne, Noël, hiver, carnaval, printemps, été). Tu peux aussi en choisir un.</p><select id="tpTh">${Object.entries(SAISONS).map(([k,v])=>`<option value="${k}" ${k===((S.svc&&S.svc.theme)||'auto')?'selected':''}>${esc(v)}${k==='auto'?' – en ce moment : '+esc(SAISONS[saisonAuto()]):''}</option>`).join('')}</select></div>
