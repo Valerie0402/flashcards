@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flashcards de la classe</title>
+<title>Je sais ! Je joue !</title>
+<meta name="apple-mobile-web-app-title" content="Je sais ! Je joue !"><meta name="application-name" content="Je sais ! Je joue !">
 <meta name="claude:search" content="Application de révision de flashcards pour une classe primaire. Les élèves choisissent leur prénom puis révisent leurs cartes en jouant : cartes à retourner, quiz, paires, vrai ou faux chronométré et réponse écrite. Un espace enseignant protégé par code permet d'ajouter des cartes et de suivre l'entraînement et les progrès de chaque élève. Style fiches bristol lignées, couleurs vives.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
@@ -13,7 +14,7 @@
    PICTURE: la fiche elle-même, grande, au centre du jeu ; les prénoms comme intercalaires colorés.
    COLOUR and TYPE: cobalt dominant, jaune soleil (étoiles), corail en accent ; Baloo 2 + Nunito.
    LAYOUT: bandeau cobalt pleine largeur, une colonne centrée de 1100px, tuiles qui s'empilent sur mobile. */
-:root{color-scheme:light dark;--bg:light-dark(#fdf6e3,#12152b);--ink:light-dark(#1b1f3b,#f3f1ea);--mute:light-dark(#5d6080,#aab0d0);--card:light-dark(#fff,#1d2142);--line:light-dark(#e6dcc3,#2e3358);--co:light-dark(#2a4bd7,#7590ff);--co2:light-dark(#1d36a8,#a9b9ff);--sun:#ffcd3c;--cor:light-dark(#e8432f,#ff7a68);--ok:light-dark(#1f9d55,#4fd18b);--rule:light-dark(#cfe0f7,#2b3566)}
+:root{color-scheme:light dark;--bg:light-dark(#fdf6e3,#12152b);--ink:light-dark(#1b1f3b,#f3f1ea);--mute:light-dark(#5d6080,#aab0d0);--card:light-dark(#fff,#1d2142);--line:light-dark(#e6dcc3,#2e3358);--co:light-dark(#1e3a8a,#7590ff);--co2:light-dark(#162c6e,#a9b9ff);--sun:#ffcd3c;--cor:light-dark(#e8432f,#ff7a68);--ok:light-dark(#1f9d55,#4fd18b);--rule:light-dark(#cfe0f7,#2b3566)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
@@ -75,18 +76,24 @@ input,textarea,select{font-size:16px;background:var(--card);border:2px solid var
 <body>
 
 <style>
-.top{background:var(--co);color:#fff}
+.top{background:var(--co);color:#fff;position:relative;overflow:hidden}
+.top .wrap{position:relative;z-index:1}
+.deco-h{position:absolute;inset:0;pointer-events:none;z-index:0}.deco-h span{position:absolute;opacity:.8;line-height:0}
+@media(max-width:600px){.deco-h span:nth-child(-n+3){display:none}}
+.deco-g{display:flex;overflow:hidden;gap:14px;padding:5px 10px;background:color-mix(in srgb,var(--acc,#ffcd3c) 20%,var(--bg));border-bottom:3px solid var(--acc,#ffcd3c);height:34px;align-items:center}
+.deco-g svg{flex:none}
+body{background-image:var(--deco-bg,none);background-attachment:fixed}
 .top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:14px}
 .logo{display:flex;align-items:center;gap:12px;flex:1}
 .logo svg{flex:none}
 .logo h1{font-size:clamp(24px,3.4vw,34px)}
-.top button{background:rgba(255,255,255,.16);color:#fff}
+.top button{background:color-mix(in srgb,#fff 16%,var(--co));color:#fff;position:relative;z-index:2}
 .top button:hover{background:rgba(255,255,255,.26)}
 </style>
 <header class="top"><div class="wrap">
   <div class="logo">
     <svg width="46" height="40" viewBox="0 0 46 40" aria-hidden="true"><rect x="9" y="2" width="34" height="24" rx="4" fill="#ffcd3c" transform="rotate(8 26 14)"/><rect x="3" y="10" width="34" height="24" rx="4" fill="#fff"/><path d="M3 17h34" stroke="#e8432f" stroke-width="2"/><path d="M8 23h24M8 28h18" stroke="#cfe0f7" stroke-width="2"/></svg>
-    <h1 id="appTitle">Flashcards de la classe</h1>
+    <h1 id="appTitle">Je sais ! Je joue !</h1>
   </div>
   <button id="btnSwitch" class="hide">Changer d'élève</button>
   <button id="btnProf" class="hide">Espace enseignant</button>
@@ -575,7 +582,7 @@ function pEleves(){$('#pBody').innerHTML=`<div class="cols"><div class="panel"><
   $('#na').onclick=async()=>{const names=$('#nn').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(!names.length)return;$('#na').disabled=true;let i=S.eleves.length;for(const n of names){try{await save('eleves/'+uid('e'),{nom:n.slice(0,40),col:KC[i++%KC.length],t:Date.now(),u:Date.now()})}catch(e){break}}toast(names.length+' élève'+(names.length>1?'s':'')+' ajouté'+(names.length>1?'s':'')+'.')};
   document.querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{const e=S.eleves.find(x=>x.id===b.dataset.rn);modal(`<h3>Renommer</h3><input id="rn" value="${esc(e.nom)}"><div class="acts"><button class="soft" id="rx">Annuler</button><button id="ry">Enregistrer</button></div>`);$('#rx').onclick=close;$('#ry').onclick=async()=>{const v=$('#rn').value.trim();if(!v)return;close();await save('eleves/'+e.id,{nom:v.slice(0,40),col:e.col,t:e.t||Date.now(),u:Date.now()})}});
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const e=S.eleves.find(x=>x.id===b.dataset.rm);ask('Retirer '+e.nom+' et effacer ses progrès ?',async()=>{await del('eleves/'+e.id);await del('progres/'+e.id)},'Retirer')})}
-function pReglages(){$('#pBody').innerHTML=`<div class="cols"><div class="panel"><h3>Réglages</h3><form id="rf" style="display:grid;gap:12px"><label>Titre de l'application<input id="rt" value="${esc(S.cfg.titre||'Flashcards de la classe')}"></label><label>Code de l'espace enseignant<input id="rp" inputmode="numeric" value="${esc(S.cfg.pin||'1234')}"></label><div><button>Enregistrer</button></div></form></div>
+function pReglages(){$('#pBody').innerHTML=`<div class="cols"><div class="panel"><h3>Réglages</h3><form id="rf" style="display:grid;gap:12px"><label>Titre de l'application<input id="rt" value="${esc(S.cfg.titre||'Je sais ! Je joue !')}"></label><label>Code de l'espace enseignant<input id="rp" inputmode="numeric" value="${esc(S.cfg.pin||'1234')}"></label><div><button>Enregistrer</button></div></form></div>
   <div class="panel"><h3>Bon à savoir</h3><p class="small">Le code évite que les élèves ouvrent cet espace par erreur ; ce n'est pas un mot de passe sécurisé.</p><p class="small">Une carte est « acquise » quand l'élève l'a réussie au moins trois fois d'affilée. Une erreur la fait revenir plus souvent.</p><p class="small">Les chapitres cochés « À réviser » (onglet Cartes) sont présélectionnés pour les élèves.</p><p class="small">Tout est enregistré dans le navigateur de cet appareil : ne vide pas son historique ni ses « données de sites ».</p></div></div>
   <div class="panel"><h3>Sauvegarde et autres appareils</h3><p class="small">Exporte un fichier depuis une tablette, puis importe-le sur ton ordinateur (ou une autre tablette) : les élèves, les cartes et les progrès sont <b>fusionnés</b>, rien n'est écrasé. Pratique pour rassembler les résultats de toutes les tablettes, ou pour envoyer de nouvelles cartes à toutes les tablettes.</p>
   <div class="acts" style="justify-content:flex-start"><button id="bx">Exporter un fichier de sauvegarde</button><label class="soft" style="display:inline-grid;place-items:center;min-height:44px;padding:10px 18px;border-radius:14px;font-weight:800;box-shadow:inset 0 0 0 2px var(--line);cursor:pointer">Importer et fusionner un fichier<input type="file" id="bi" accept=".json,application/json" class="hide"></label></div><p class="small" id="bm">${esc(S.bm||'')}</p></div>`;
@@ -584,7 +591,7 @@ function pReglages(){$('#pBody').innerHTML=`<div class="cols"><div class="panel"
   $('#rf').onsubmit=async e=>{e.preventDefault();const pin=$('#rp').value.trim();if(!/^\d{3,8}$/.test(pin)){toast('Le code doit contenir 3 à 8 chiffres.');return}await saveCfg({titre:$('#rt').value.trim().slice(0,60),pin});toast('Réglages enregistrés.')}}
 
 /* ---------- Données ---------- */
-function refresh(){$('#appTitle').textContent=S.cfg.titre||'Flashcards de la classe';
+function refresh(){$('#appTitle').textContent='Je sais ! Je joue !';
   if(S.view==='vLoad'&&S.got.cards&&S.got.eleves){S.me=meKey();if(S.me!=='local'&&!S.prog[S.me]&&S.prog.local){S.prog[S.me]=S.prog.local;save('progres/'+S.me,S.prog.local).catch(()=>{})}if(getName()){renderKid();show('vKid')}else showName()}
   else if(S.view==='vKid')renderKid();else if(S.view==='vProf'&&!document.querySelector('#modal:not(.hide)')&&document.activeElement?.id!=='cs')renderProf()}
 const LS=(()=>{const KEY='flashcards-classe-v1';let st=null;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
@@ -621,7 +628,7 @@ function applyData(d){if(!d||!Array.isArray(d.cards))return;
   const list=rowsToCards(rows,d.cards);S.ext=1;S.all=list;S.svc=d;
   S.evName=String(d.evName||'').trim();S.evUse=d.evUse!==false;S.evRand=(d.rand||[]).filter(x=>x[0]&&Number(x[1])>0).map(x=>[x[0],Number(x[1])]);
   S.hidden=new Set((d.chapitres||[]).filter(x=>x[3]===false).map(x=>norm(x[2])));
-  applyVis();S.got.cards=1;
+  applyVis();S.got.cards=1;try{applyDeco(d.theme||'auto')}catch(e){}
   if(S.view==='vKid')renderKid();else if(S.view==='vLoad')refresh();else if(S.view==='vT'&&!document.querySelector('#modal:not(.hide)'))renderT()}
 async function loadSvc(){let c=null;try{c=JSON.parse(localStorage.getItem('fc-svc-data-'+SVC_ID)||'null')}catch(e){}
   if(c)applyData(c);
@@ -757,11 +764,61 @@ function tWipe(){modal(`<h3>Fin d'année : effacer tous les résultats</h3><p>To
   $('#wpx').onclick=close;$('#wpf').onsubmit=e=>{e.preventDefault();if($('#wpv').value.trim().toUpperCase()!=='EFFACER'){toast('Écris EFFACER pour confirmer.');return}tEleveAct({a:'toutEffacer',confirmer:'EFFACER'},'Tous les résultats ont été effacés (copie gardée dans le tableau).')}}
 function tParam(){const link=classLink(SVC_ID);
   $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Lien des tablettes de la classe</b><p class="small muted">C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet.</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center;margin:12px 0 0"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="220" height="220" style="background:#fff;border-radius:12px"><br><a href="${esc(qrImg(link))}" target="_blank" rel="noopener">Ouvrir le QR code en grand (pour l'enregistrer ou l'imprimer)</a></p></div>
+  <div class="tnote"><b>Décor de l'application</b><p class="small muted">Le décor change tout seul au fil de l'année (rentrée, automne, Noël, hiver, carnaval, printemps, été). Tu peux aussi en choisir un.</p><select id="tpTh">${Object.entries(SAISONS).map(([k,v])=>`<option value="${k}" ${k===((S.svc&&S.svc.theme)||'auto')?'selected':''}>${esc(v)}${k==='auto'?' – en ce moment : '+esc(SAISONS[saisonAuto()]):''}</option>`).join('')}</select></div>
   <form id="tpf" class="tnote"><b>Changer le code de l'espace enseignante</b><label>Nouveau code<input id="tpN" type="password" autocomplete="new-password" minlength="3"></label><label>Encore une fois<input id="tpN2" type="password" autocomplete="new-password"></label><div class="acts"><button>Changer le code</button></div></form>
   <div class="tnote"><button type="button" class="soft" id="tpOut">Se déconnecter sur cet appareil</button></div></div>`;
   $('#tpf').onsubmit=async e=>{e.preventDefault();const a=$('#tpN').value.trim(),b=$('#tpN2').value.trim();if(a.length<3){toast('Au moins 3 caractères.');return}if(a!==b){toast('Les deux codes sont différents.');return}
     const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem(TK,a);if(localStorage.getItem(TK))localStorage.setItem(TK,a)}catch(x){}toast('Nouveau code enregistré ✓')}};
+  $('#tpTh').onchange=e=>{applyDeco(e.target.value);api({a:'theme',v:e.target.value})};
   $('#tpOut').onclick=()=>{T.code='';try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}$('#tBack').click();toast('Déconnectée.')}}
+
+
+/* ================= DÉCOR PAR PÉRIODE DE L'ANNÉE ================= */
+const SAISONS={auto:'Automatique (selon la date)',rentree:'Rentrée',automne:'Automne',noel:'Noël',hiver:'Hiver',carnaval:'Carnaval',printemps:'Printemps',ete:'Été',aucun:'Sans décor'};
+const M={
+ feuille:c=>`<path d="M20 4C9 10 6 24 14 33c8-3 16-12 6-29z" fill="${c}"/><path d="M20 6c-2 10-4 18-6 27M17 16l-5-2M16 23l-5-1M18 13l4-3M17 20l5-2" stroke="#7a3b12" stroke-width="1.4" fill="none" stroke-linecap="round"/>`,
+ citrouille:()=>`<ellipse cx="20" cy="24" rx="15" ry="12" fill="#f08a24"/><ellipse cx="20" cy="24" rx="6" ry="12" fill="#f7a23c"/><path d="M20 12c0-4 2-6 5-7" stroke="#3d7a2a" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+ gland:()=>`<ellipse cx="20" cy="25" rx="8" ry="10" fill="#c98a3a"/><path d="M10 18c0-6 20-6 20 0z" fill="#7a4a1c"/><path d="M20 12v-4" stroke="#7a4a1c" stroke-width="2.5" stroke-linecap="round"/>`,
+ flocon:c=>`<g stroke="${c}" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M20 4v32M6 12l28 16M6 28l28-16"/><path d="M20 9l-4-4M20 9l4-4M20 31l-4 4M20 31l4 4M10 14l-5 0M10 14l-2-5M30 26l5 0M30 26l2 5M10 26l-5 0M10 26l-2 5M30 14l5 0M30 14l2-5"/></g>`,
+ sapin:()=>`<path d="M20 3l9 12h-5l8 10h-6l8 9H6l8-9H8l8-10h-5z" fill="#2f8a4a"/><rect x="17" y="34" width="6" height="5" fill="#7a4a1c"/><circle cx="16" cy="22" r="1.8" fill="#e8432f"/><circle cx="24" cy="28" r="1.8" fill="#ffcd3c"/><circle cx="22" cy="14" r="1.6" fill="#e8432f"/>`,
+ boule:c=>`<circle cx="20" cy="23" r="13" fill="${c}"/><rect x="16" y="6" width="8" height="5" rx="1" fill="#d9b44a"/><path d="M12 19c4-4 12-4 16 0" stroke="#fff" stroke-opacity=".6" stroke-width="2" fill="none"/>`,
+ etoile:c=>`<path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="${c}"/>`,
+ crayon:c=>`<g transform="rotate(35 20 20)"><rect x="15" y="2" width="10" height="26" fill="${c}"/><rect x="15" y="2" width="10" height="5" fill="#f19aa8"/><path d="M15 28h10l-5 10z" fill="#f3d9a4"/><path d="M18.5 35h3l-1.5 3z" fill="#333"/></g>`,
+ livre:c=>`<path d="M4 9c6-3 11-2 16 1v25c-5-3-10-4-16-1z" fill="${c}"/><path d="M36 9c-6-3-11-2-16 1v25c5-3 10-4 16-1z" fill="${c}" opacity=".8"/><path d="M20 10v25" stroke="#fff" stroke-width="1.5"/>`,
+ confetti:()=>`<rect x="5" y="6" width="6" height="3" rx="1" fill="#e8432f" transform="rotate(20 8 7)"/><circle cx="28" cy="9" r="3" fill="#ffcd3c"/><rect x="18" y="20" width="6" height="3" rx="1" fill="#2f8a4a" transform="rotate(-30 21 21)"/><circle cx="10" cy="30" r="2.5" fill="#7b5cff"/><rect x="29" y="27" width="6" height="3" rx="1" fill="#1e88e5" transform="rotate(50 32 28)"/>`,
+ masque:()=>`<path d="M3 15c6-4 13-3 17 1 4-4 11-5 17-1-1 9-6 13-11 12-3 0-4-4-6-4s-3 4-6 4C8 28 4 24 3 15z" fill="#7b5cff"/><ellipse cx="12" cy="18" rx="3.5" ry="2.5" fill="#fff"/><ellipse cx="28" cy="18" rx="3.5" ry="2.5" fill="#fff"/><path d="M33 13c3-6 1-9-2-11" stroke="#ffcd3c" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,
+ fleur:c=>`<g fill="${c}"><circle cx="20" cy="10" r="6"/><circle cx="30" cy="18" r="6"/><circle cx="26" cy="29" r="6"/><circle cx="14" cy="29" r="6"/><circle cx="10" cy="18" r="6"/></g><circle cx="20" cy="20" r="5" fill="#ffcd3c"/>`,
+ papillon:c=>`<path d="M20 20C12 6 2 8 5 18c2 6 10 5 15 2zM20 20c8-14 18-12 15-2-2 6-10 5-15 2zM20 21c-6 4-12 10-8 14 3 2 7-4 8-14zM20 21c6 4 12 10 8 14-3 2-7-4-8-14z" fill="${c}"/><rect x="19" y="12" width="2" height="20" rx="1" fill="#333"/>`,
+ oeuf:c=>`<path d="M20 4c8 0 13 13 13 21a13 13 0 0 1-26 0C7 17 12 4 20 4z" fill="${c}"/><path d="M8 22l4-3 4 3 4-3 4 3 4-3 4 3" stroke="#fff" stroke-width="2" fill="none"/>`,
+ soleil:()=>`<g stroke="#f5a623" stroke-width="3" stroke-linecap="round"><path d="M20 2v5M20 33v5M2 20h5M33 20h5M7 7l4 4M29 29l4 4M7 33l4-4M29 11l4-4"/></g><circle cx="20" cy="20" r="9" fill="#ffcd3c"/>`,
+ glace:()=>`<path d="M13 18h14l-7 20z" fill="#e9b872"/><circle cx="16" cy="15" r="6" fill="#f19aa8"/><circle cx="24" cy="15" r="6" fill="#8fd3c1"/><circle cx="20" cy="9" r="6" fill="#fff3c4"/>`,
+ vague:()=>`<path d="M2 26c5-6 9-6 12 0s7 6 12 0 9-6 12 0" stroke="#3aa0d8" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+};
+const DECO={
+ rentree:{acc:'#ffcd3c',m:[['crayon','#e8432f'],['crayon','#3aa0d8'],['livre','#2f8a4a'],['etoile','#ffcd3c'],['crayon','#ffcd3c']]},
+ automne:{acc:'#f08a24',m:[['feuille','#e8742f'],['feuille','#c9452c'],['citrouille'],['gland'],['feuille','#d9a227']]},
+ noel:{acc:'#e8432f',m:[['sapin'],['flocon','#9fd0ff'],['boule','#e8432f'],['etoile','#ffcd3c'],['boule','#2f8a4a']]},
+ hiver:{acc:'#9fd0ff',m:[['flocon','#9fd0ff'],['flocon','#ffffff'],['etoile','#cfe6ff'],['flocon','#bde0ff']]},
+ carnaval:{acc:'#7b5cff',m:[['confetti'],['masque'],['etoile','#ff7ac6'],['confetti']]},
+ printemps:{acc:'#f19aa8',m:[['fleur','#f19aa8'],['papillon','#ffb347'],['oeuf','#8fd3c1'],['fleur','#c3a6ff'],['oeuf','#ffcd3c']]},
+ ete:{acc:'#f5a623',m:[['soleil'],['glace'],['vague'],['fleur','#ffcd3c'],['etoile','#ffcd3c']]}
+};
+function saisonAuto(d=new Date()){const m=d.getMonth()+1,j=d.getDate();
+  if(m===9||(m===8&&j>=20))return'rentree';if(m===10||m===11)return'automne';if(m===12)return'noel';if(m===1)return'hiver';if(m===2||(m===3&&j<10))return'carnaval';if(m<=4||(m===5&&j<10))return'printemps';return'ete'}
+const svgM=(k,c,s)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="${s}" height="${s}">${M[k](c)}</svg>`;
+function applyDeco(choix){const s=(!choix||choix==='auto')?saisonAuto():choix;const root=document.documentElement;
+  document.querySelectorAll('.deco-h,.deco-g').forEach(e=>e.remove());root.style.removeProperty('--deco-bg');root.dataset.saison=s;
+  const D=DECO[s];if(!D)return;root.style.setProperty('--acc',D.acc);
+  const top=document.querySelector('header.top');
+  const pos=[[47,30,28],[53,72,22],[59,28,32],[65,70,24],[70,30,22],[44,76,18]];
+  const h=document.createElement('div');h.className='deco-h';h.setAttribute('aria-hidden','true');
+  h.innerHTML=pos.map(([x,y,z],i)=>{const[k,c]=D.m[i%D.m.length];return`<span style="left:${x}%;top:${y}%;transform:translate(-50%,-50%) rotate(${(i*47)%60-30}deg)">${svgM(k,c,z)}</span>`}).join('');
+  top.prepend(h);
+  const g=document.createElement('div');g.className='deco-g';g.setAttribute('aria-hidden','true');
+  g.innerHTML=Array.from({length:40},(_,i)=>{const[k,c]=D.m[i%D.m.length];return svgM(k,c,22)}).join('');top.after(g);
+  const tile=`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><g opacity=".11">${[[30,40,0],[190,20,1],[110,150,2],[260,170,3],[40,250,4],[200,270,0]].map(([x,y,i])=>{const[k,c]=D.m[i%D.m.length];return`<g transform="translate(${x} ${y}) rotate(${(x+y)%50-25} 20 20)">${M[k](c)}</g>`}).join('')}</g></svg>`;
+  root.style.setProperty('--deco-bg',`url("data:image/svg+xml,${encodeURIComponent(tile)}")`)}
+applyDeco('auto');
 
 {S.db=LS.db;const db=S.db;
   db.collection('cards').onSnapshot(s=>{if(S.ext){S.got.cards=1;return}S.all=s.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.q&&c.a).sort((a,b)=>(a.o||0)-(b.o||0));applyVis();S.got.cards=1;refresh()});
