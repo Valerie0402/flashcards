@@ -617,9 +617,11 @@ const LS=(()=>{const KEY='flashcards-classe-v1';let st=null;try{st=JSON.parse(lo
 /* ================= SERVICE (coffre Google de l'enseignante) ================= */
 const SVC_DEFAULT='AKfycbzKjvBXK9WQNLxW1fihzsBLPW_wtOG0Wa8s7KWFUpfYnZOCxuW-jOyG6DqQDF5hr0zuKw';
 const svcFrom=u=>{const m=String(u||'').trim().match(/^(?:https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/)?([A-Za-z0-9_-]{20,})(?:\/exec)?\/?$/);return m?m[1]:''};
-const SVC_ID=(()=>{let p='';try{p=new URLSearchParams(location.search).get('s')||''}catch(e){}return svcFrom(p)||SVC_DEFAULT})();
+const MODE='eleve';/*MODE*/
+const KID_BASE='https://valerie0402.github.io/flashcards/';
+const SVC_ID=(()=>{let p='';try{p=new URLSearchParams(location.search).get('s')||''}catch(e){}if(!svcFrom(p)&&MODE==='prof'){try{p=localStorage.getItem('fc-prof-svc')||''}catch(e){}}return svcFrom(p)||SVC_DEFAULT})();
 const TK='fc-tcode-'+SVC_ID;
-const classLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+(id===SVC_DEFAULT?'':'?s='+id);
+const classLink=id=>KID_BASE+(id===SVC_DEFAULT?'':'?s='+id);
 const qrImg=u=>'https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data='+encodeURIComponent(u);
 const SVC_URL='https://script.google.com/macros/s/'+SVC_ID+'/exec';
 const MAT_DOM=[['Mathématiques',['Nombres et opérations','Grandeurs','Géométrie','Traitement de données']],['Français',['Lire','Écrire']],['FHGES',['Histoire','Géographie','Économique et sociale']],['FMTTN',['Numérique']],['Sciences',['Sciences']]];
@@ -649,7 +651,8 @@ function tSetup(){modal(`<h3>Relier l'application à mon tableau</h3><p class="s
   $('#tsf').onsubmit=async e=>{e.preventDefault();const id=svcFrom($('#tsu').value);if(!id){$('#tse').textContent="Ce n'est pas la bonne adresse. Elle doit commencer par https://script.google.com/macros/s/ et finir par /exec.";return}
     $('#tse').style.color='';$('#tse').textContent='Vérification… (cela peut prendre 10 secondes)';
     try{const r=await fetch('https://script.google.com/macros/s/'+id+'/exec?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok||!j.data||!j.data.cards)throw 0;
-      const link=classLink(id);modal(`<h3>C'est relié ✓</h3><p>Ton tableau contient <b>${j.data.cards.length} cartes</b>.</p><p><b>Voici le lien de ta classe</b> : garde-le précieusement, c'est lui qu'il faudra ouvrir (sur ton ordinateur et sur les tablettes).</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="200" height="200" style="background:#fff;border-radius:12px"></p><div class="acts"><a href="${esc(link)}"><button type="button">Ouvrir ma classe</button></a></div>`)}
+      const link=classLink(id);modal(`<h3>C'est relié ✓</h3><p>Ton tableau contient <b>${j.data.cards.length} cartes</b>.</p><p><b>Le lien des tablettes de ta classe</b> (à mettre sur ton Padlet ou en QR code) :</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="200" height="200" style="background:#fff;border-radius:12px"></p><p class="small muted">Tu les retrouveras à tout moment dans Espace enseignante → Paramètres.</p><div class="acts"><button type="button" id="tsGo">Ouvrir mon espace enseignante</button></div>`);
+      try{localStorage.setItem('fc-prof-svc',id)}catch(e){}$('#tsGo').onclick=()=>{location.href=location.href.split('?')[0]+'?s='+id}}
     catch(x){$('#tse').style.color='var(--cor)';$('#tse').textContent="Je n'arrive pas à lire ce tableau. Vérifie que le déploiement est bien une « Application Web » avec l'accès « Tout le monde », puis réessaie."}}}
 function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form><p class="small" style="margin-top:14px;text-align:center"><a href="#" id="tlnew">Nouvelle enseignante ? Relier l'application à mon tableau</a></p>`);
   $('#tlx').onclick=close;$('#tlnew').onclick=e=>{e.preventDefault();tSetup()};
@@ -659,8 +662,8 @@ function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre
       T.code=c;try{sessionStorage.setItem(TK,c);if($('#tlr').checked)localStorage.setItem(TK,c)}catch(e){}close();tOpen()}
     catch(x){$('#tle').textContent='Pas de connexion. Vérifie Internet.'}}}
 function tOpen(){if(!T.code){try{T.code=localStorage.getItem(TK)||''}catch(e){}}if(!T.code)return tLogin();show('vT');renderT()}
-$('#btnProf').classList.remove('hide');$('#btnProf').textContent='Espace enseignante';
-$('#btnProf').onclick=()=>{if(S.view==='vT'){$('#tBack').click();return}tOpen()};
+if(MODE==='prof'){$('#btnProf').classList.remove('hide');$('#btnProf').textContent='Espace enseignante';document.title='Je sais ! Je joue ! – Espace enseignante';
+$('#btnProf').onclick=()=>{if(S.view==='vT'){$('#tBack').click();return}tOpen()}}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
 $('#tBack').onclick=()=>{if(getName()){renderKid();show('vKid')}else showName()};
 $('#tTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;T.tab=b.dataset.tt;renderT()});
 function renderT(){document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tt===T.tab));
@@ -886,7 +889,7 @@ applyDeco('auto');
 
 {S.db=LS.db;const db=S.db;
   db.collection('cards').onSnapshot(s=>{if(S.ext){S.got.cards=1;return}S.all=s.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.q&&c.a).sort((a,b)=>(a.o||0)-(b.o||0));applyVis();S.got.cards=1;refresh()});
-  loadSvc();loadEleves();
+  loadSvc();loadEleves();if(MODE==='prof')setTimeout(tOpen,60);
   db.collection('eleves').onSnapshot(s=>{S.eleves=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));S.got.eleves=1;refresh()});
   db.collection('progres').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());S.prog=m;if(S.view!=='vGame'&&S.view!=='vEnd')refresh()});
   db.doc('config/app').onSnapshot(s=>{if(s.exists){const d=s.data();S.cfg={pin:'1234',actifs:[],titre:'',...d,actifs:Array.isArray(d.actifs)?d.actifs:[]}}refresh()});
