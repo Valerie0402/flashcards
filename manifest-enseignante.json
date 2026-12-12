@@ -1,6 +1,6 @@
 {
-  "name": "Je sais ! Je joue ! – Espace enseignante",
-  "short_name": "Je sais ! Je joue !",
+  "name": "Savoirs en Poche – Espace enseignante",
+  "short_name": "Savoirs en Poche",
   "start_url": "enseignante.html",
   "scope": "./",
   "display": "standalone",
