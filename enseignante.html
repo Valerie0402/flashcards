@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Savoirs en Poche – Espace enseignante</title>
+<title>Savoirs en Poche – Espace enseignant</title>
 <meta name="apple-mobile-web-app-title" content="Savoirs en Poche"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-apple.png"><meta name="theme-color" content="#1e3a8a"><link rel="manifest" href="manifest-enseignante.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="Savoirs en Poche">
 <meta name="claude:search" content="Application de révision de flashcards pour une classe primaire. Les élèves choisissent leur prénom puis révisent leurs cartes en jouant : cartes à retourner, quiz, paires, vrai ou faux chronométré et réponse écrite. Un espace enseignant protégé par code permet d'ajouter des cartes et de suivre l'entraînement et les progrès de chaque élève. Style fiches bristol lignées, couleurs vives.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -290,7 +290,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div id="pBody"></div>
 </section>
 <section id="vT" class="wrap hide">
-  <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Espace enseignante</h2><span id="tSync" class="small muted" aria-live="polite" style="margin-left:auto;margin-right:12px"></span><button class="soft" id="tBack" type="button">← Retour aux jeux</button></div>
+  <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Espace enseignant</h2><span id="tSync" class="small muted" aria-live="polite" style="margin-left:auto;margin-right:12px"></span><button class="soft" id="tBack" type="button">← Retour aux jeux</button></div>
   <div class="ttabs" id="tTabs">
     <button data-tt="cartes" aria-selected="true">Cartes</button>
     <button data-tt="chapitres" aria-selected="false">Chapitres visibles</button>
@@ -460,7 +460,7 @@ function start(id){const g=GAMES.find(x=>x.id===id);let list=pool();if(g.f)list=
   G={id,nom:g.nom,res:[],t0:Date.now(),i:0,ch:[...new Set(list.map(c=>c.c))]};
   $('#gTitle').textContent=g.nom;$('#gTimer').classList.add('hide');show('vGame');
   if(id==='paires'){G.cards=shuffle(pick(list,6));paires()}
-  else if(id==='relie'){const seen=new Set();G.cards=shuffle(pick(list,40)).filter(c=>{const k=norm(masked(c));if(!k||seen.has(k))return false;seen.add(k);return true}).slice(0,12);G.n=G.cards.length;G.bad=new Set();G.done1=0;relieRound()}
+  else if(id==='relie'){G.cards=relieBuild(list);G.n=G.cards.length;G.bad=new Set();G.done1=0;relieRound()}
   else if(id==='vies'){G.cards=shuffle(pick(list,60));G.lives=3;G.score=0;G.n=0;viesNext()}
   else if(id==='eclair'){G.cards=pick(list,40);G.left=60;G.score=0;eclair()}
   else{G.cards=shuffle(pick(list,10));G.n=G.cards.length;next()}}
@@ -488,7 +488,17 @@ function eclair(){$('#gTimer').classList.remove('hide');$('#gTimer').textContent
 function eItem(){if(!G||G.id!=='eclair'||G.left<=0||G.done)return;if(G.i>=G.cards.length){G.cards=shuffle(G.cards);G.i=0}const c=G.cards[G.i++];const d=distract(c,1);const real=!d.length||Math.random()<.5;const shown=real?c.a:d[0];
   $('#gBody').innerHTML=`<div id="eb">${face(c,'q')}</div><div class="fiche ans"><span class="small muted">Réponse proposée</span><div class="a">${esc(showA(shown))}</div></div><div class="acts"><button class="bad" data-v="0">Faux</button><button class="good" data-v="1">Vrai</button></div>`;
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(G.left<=0)return;const ok=(b.dataset.v==='1')===real;record(c,ok);if(ok)G.score++;$('#gCount').textContent=G.score+(G.score>1?' points':' point');const eb=$('#eb');eb.className=ok?'flash-ok':'flash-ko';setTimeout(eItem,ok?250:700)})}
-function relieRound(){const start=G.done1,R=G.cards.slice(start,start+4);if(!R.length)return finish();G.round=R;G.selQ=null;G.selA=null;G.left4=R.length;
+function relieBuild(list){const ordered=pick(list,list.length);const groups=new Map();
+  const add=(key,c)=>{if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c)};ordered.forEach(c=>add('c|'+c.m+'|'+c.c,c));
+  const rounds=[],used=new Set();const take=L=>{const seen=new Set(),r=[];for(const c of L){if(used.has(c.id))continue;const k=norm(masked(c));if(!k||seen.has(k))continue;seen.add(k);r.push(c);if(r.length===4)break}return r};
+  const keys=[...groups.keys()].sort((a,b)=>groups.get(b).length-groups.get(a).length);
+  for(const k of shuffle(keys.filter(k=>groups.get(k).length>=4))){if(rounds.length>=3)break;const r=take(groups.get(k));if(r.length>=3){r.forEach(c=>used.add(c.id));rounds.push(r)}}
+  if(rounds.length<3){const byD=new Map();ordered.forEach(c=>{if(used.has(c.id))return;const k=c.m+'|'+c.d;if(!byD.has(k))byD.set(k,[]);byD.get(k).push(c)});
+    for(const L of shuffle([...byD.values()])){if(rounds.length>=3)break;if(L.length<3)continue;const r=take(L);if(r.length>=3){r.forEach(c=>used.add(c.id));rounds.push(r)}}}
+  if(rounds.length<3){const byM=new Map();ordered.forEach(c=>{if(used.has(c.id))return;if(!byM.has(c.m))byM.set(c.m,[]);byM.get(c.m).push(c)});
+    for(const L of shuffle([...byM.values()])){if(rounds.length>=3)break;if(L.length<3)continue;const r=take(L);if(r.length>=3){r.forEach(c=>used.add(c.id));rounds.push(r)}}}
+  if(!rounds.length)rounds.push(take(ordered));G.rounds=rounds;return rounds.flat()}
+function relieRound(){G.ri=(G.ri===undefined?0:G.ri+1);const R=(G.rounds||[])[G.ri]||[];if(!R.length)return finish();G.round=R;G.selQ=null;G.selA=null;G.left4=R.length;
   G.ra=shuffle(R.slice());$('#gProg').style.width=(G.done1/G.n*100)+'%';$('#gCount').textContent=G.done1+' / '+G.n;
   $('#gBody').innerHTML=`<p class="hint" style="margin-top:0">Touche une question, puis sa réponse.</p><div class="relie"><div class="rcol">${R.map(c=>`<button class="rq" data-id="${c.id}">${esc(c.q)}</button>`).join('')}</div><div class="rcol">${G.ra.map(c=>`<button class="ra" data-id="${c.id}">${esc(showA(masked(c)))}</button>`).join('')}</div></div>`;
   document.querySelectorAll('.rq,.ra').forEach(b=>b.onclick=()=>relieTap(b))}
@@ -671,7 +681,7 @@ const LS=(()=>{const KEY='flashcards-classe-v1';let st=null;try{st=JSON.parse(lo
     st.del=del;try{persist()}catch(e){toast("La mémoire de l'appareil est pleine.")}fire();return n}
   return{db,merge,dump:()=>JSON.parse(JSON.stringify(st))}})();
 
-/* ================= SERVICE (coffre Google de l'enseignante) ================= */
+/* ================= SERVICE (coffre Google de l'enseignant) ================= */
 const SVC_DEFAULT='AKfycbzKjvBXK9WQNLxW1fihzsBLPW_wtOG0Wa8s7KWFUpfYnZOCxuW-jOyG6DqQDF5hr0zuKw';
 const svcFrom=u=>{const m=String(u||'').trim().match(/^(?:https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/)?([A-Za-z0-9_-]{20,})(?:\/exec)?\/?$/);return m?m[1]:''};
 const MODE='prof';
@@ -715,10 +725,10 @@ function tSetup(){modal(`<h3>Relier l'application à mon tableau</h3><p class="s
   $('#tsf').onsubmit=async e=>{e.preventDefault();const id=svcFrom($('#tsu').value);if(!id){$('#tse').textContent="Ce n'est pas la bonne adresse. Elle doit commencer par https://script.google.com/macros/s/ et finir par /exec.";return}
     $('#tse').style.color='';$('#tse').textContent='Vérification… (cela peut prendre 10 secondes)';
     try{const r=await fetch('https://script.google.com/macros/s/'+id+'/exec?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok||!j.data||!j.data.cards)throw 0;
-      const link=classLink(id);modal(`<h3>C'est relié ✓</h3><p>Ton tableau contient <b>${j.data.cards.length} cartes</b>.</p><p><b>Le lien des tablettes de ta classe</b> (à mettre sur ton Padlet ou en QR code) :</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="200" height="200" style="background:#fff;border-radius:12px"></p><p class="small muted">Tu les retrouveras à tout moment dans Espace enseignante → Paramètres.</p><div class="acts"><button type="button" id="tsGo">Ouvrir mon espace enseignante</button></div>`);
+      const link=classLink(id);modal(`<h3>C'est relié ✓</h3><p>Ton tableau contient <b>${j.data.cards.length} cartes</b>.</p><p><b>Le lien des tablettes de ta classe</b> (à mettre sur ton Padlet ou en QR code) :</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="200" height="200" style="background:#fff;border-radius:12px"></p><p class="small muted">Tu les retrouveras à tout moment dans Espace enseignant → Paramètres.</p><div class="acts"><button type="button" id="tsGo">Ouvrir mon espace enseignant</button></div>`);
       try{localStorage.setItem('fc-prof-svc',id)}catch(e){}$('#tsGo').onclick=()=>{location.href=location.href.split('?')[0]+'?s='+id}}
     catch(x){$('#tse').style.color='var(--cor)';$('#tse').textContent="Je n'arrive pas à lire ce tableau. Vérifie que le déploiement est bien une « Application Web » avec l'accès « Tout le monde », puis réessaie."}}}
-function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form><p class="small" style="margin-top:14px;text-align:center"><a href="#" id="tlnew">Nouvelle enseignante ? Relier l'application à mon tableau</a></p>`);
+function tLogin(){modal(`<h3>Espace enseignant</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form><p class="small" style="margin-top:14px;text-align:center"><a href="#" id="tlnew">Nouvel enseignant ? Relier l'application à mon tableau</a></p>`);
   $('#tlx').onclick=close;$('#tlnew').onclick=e=>{e.preventDefault();tSetup()};
   $('#tlf').onsubmit=async e=>{e.preventDefault();const c=$('#tlc').value.trim();if(!c)return;$('#tle').textContent='Vérification…';
     try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({a:'login',code:c})});const j=await r.json();
@@ -726,9 +736,9 @@ function tLogin(){modal(`<h3>Espace enseignante</h3><p class="muted small">Entre
       T.code=c;try{sessionStorage.setItem(TK,c);if($('#tlr').checked)localStorage.setItem(TK,c)}catch(e){}close();tOpen()}
     catch(x){$('#tle').textContent='Pas de connexion. Vérifie Internet.'}}}
 function tOpen(){if(!T.code){try{T.code=localStorage.getItem(TK)||''}catch(e){}}
-  if(!T.code){if(MODE==='prof'){show('vT');document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected','false'));$('#tBody').innerHTML='<div class="tnote" style="text-align:center;padding:30px"><p style="font-size:18px">Bienvenue dans ton Espace enseignante.</p><button type="button" id="tLog">Entrer mon code</button></div>';$('#tLog').onclick=tLogin}return tLogin()}
+  if(!T.code){if(MODE==='prof'){show('vT');document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected','false'));$('#tBody').innerHTML='<div class="tnote" style="text-align:center;padding:30px"><p style="font-size:18px">Bienvenue dans ton Espace enseignant.</p><button type="button" id="tLog">Entrer mon code</button></div>';$('#tLog').onclick=tLogin}return tLogin()}
   show('vT');renderT()}
-if(MODE==='prof'){window.__PROF=1;$('#btnProf').classList.add('hide');$('#tBack').classList.add('hide');document.title='Savoirs en Poche – Espace enseignante';show('vT')}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
+if(MODE==='prof'){window.__PROF=1;$('#btnProf').classList.add('hide');$('#tBack').classList.add('hide');document.title='Savoirs en Poche – Espace enseignant';show('vT')}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
 $('#tBack').onclick=()=>{if(getName()){renderKid();show('vKid')}else showName()};
 $('#tTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;if(!T.code)return tLogin();T.tab=b.dataset.tt;renderT()});
 function renderT(){document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tt===T.tab));
@@ -798,8 +808,16 @@ function tEval(){const d=S.svc||{};const rand=Object.fromEntries((d.rand||[]).ma
     const nom=$('#tvN').value.trim();if(!nom){toast("Donne un nom à l'évaluation.");return}
     evLocal({nom,use:$('#tvU').checked,rand:rnd});toast("C'est enregistré : l'évaluation est proposée aux enfants.")}}
 const pctCol=p=>p==null?'transparent':`hsl(${Math.round(p*120)} 70% ${document.documentElement.dataset.theme==='dark'?'30%':'82%'})`;
-async function tRes(){$('#tBody').innerHTML='<p class="muted">Chargement des résultats…</p>';
-  const j=await api({a:'resultats'},'Chargement des résultats…');if(!j)return;T.res=j.data;tResDraw()}
+const RK='fc-res-'+SVC_ID;
+async function tRes(){if(!T.res){try{T.res=JSON.parse(localStorage.getItem(RK)||'null')}catch(e){}}
+  if(T.res)tResDraw();else $('#tBody').innerHTML='<p class="muted">Chargement des résultats… (quelques secondes la première fois)</p>';
+  const sy=$('#tSync');if(sy)sy.textContent='Mise à jour des résultats…';const myTab=T.tab;
+  try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({a:'resultats',code:T.code})});const j=await r.json();
+    if(!j.ok){if(j.err==='code'){T.code='';tLogin()}else toast('Erreur : '+j.err);return}
+    T.res=j.data;try{localStorage.setItem(RK,JSON.stringify(j.data))}catch(e){}
+    if(T.tab==='res'&&myTab==='res'&&!document.querySelector('#modal:not(.hide)')){const y=scrollY;tResDraw();scrollTo(0,y)}}
+  catch(e){toast('Pas de connexion : résultats affichés depuis la dernière mise à jour.')}
+  finally{const s2=$('#tSync');if(s2)s2.textContent='✓ À jour'}}
 function tResDraw(){const R=T.res;if(!R)return;const test=n=>/^\s*t\s*e\s*s\s*t/i.test(n);
   const J=R.jeux.filter(x=>!test(x.nom));const noms=[...new Set(J.map(x=>x.nom))].sort((a,b)=>a.localeCompare(b,'fr'));
   const order=((S.svc&&S.svc.chapitres)||[]).map(x=>x[2]);const chs=[...new Set(J.map(x=>x.ch))].sort((a,b)=>(order.indexOf(a)+1||999)-(order.indexOf(b)+1||999));
@@ -839,7 +857,7 @@ function tPupil(nom){modal(pupilBody(nom)+`
    <div class="acts" style="flex-wrap:wrap"><button class="soft" id="pPr">🖨 Imprimer</button><button class="soft" id="pRen">Renommer / fusionner</button><button class="bad" id="pDel">Supprimer cet élève</button><button id="pClose">Fermer</button></div>`);$('#pClose').onclick=close;
   $('#pDel').onclick=()=>ask(`Supprimer ${nom} et tous ses résultats ? Il disparaîtra de la page Résultats. (Ses lignes sont mises de côté dans l'onglet « Élèves supprimés » de ton tableau.)`,()=>tEleveAct({a:'eleveSupprimer',nom},`${nom} a été supprimé.`),'Supprimer');
   $('#pRen').onclick=()=>tRename(nom);$('#pPr').onclick=()=>printDoc('Résultats – '+nom,`<div class="sheet">${pupilBody(nom,1)}</div>`);const m=$('#mBox');if(m)m.classList.add('wide')}
-async function tEleveAct(body,msg){const j=await api(body,'Un instant…');if(!j)return;close();T.res=j.data;tResDraw();toast(msg)}
+async function tEleveAct(body,msg){const j=await api(body,'Un instant…');if(!j)return;close();T.res=j.data;try{localStorage.setItem(RK,JSON.stringify(j.data))}catch(e){}tResDraw();toast(msg)}
 function tRename(nom){const R=T.res;const autres=[...new Set([...(R.jeux||[]),...(R.evals||[])].map(x=>x.nom))].filter(n=>n!==nom).sort((a,b)=>a.localeCompare(b,'fr'));
   modal(`<h3>Renommer ${esc(nom)}</h3><p class="small muted">Écris le bon prénom. Si ce prénom existe déjà, les résultats des deux sont réunis (pratique pour « lina » et « Lina »).</p><form id="rnf" class="tform"><input id="rnv" list="rnl" value="${esc(nom)}" autocomplete="off" aria-label="Nouveau prénom"><datalist id="rnl">${autres.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${autres.length?`<p class="small">Fusionner avec : ${autres.map(n=>`<button type="button" class="soft" data-to="${esc(n)}" style="min-height:34px;padding:4px 10px;margin:2px">${esc(n)}</button>`).join('')}</p>`:''}<div class="acts"><button type="button" class="soft" id="rnx">Annuler</button><button>Enregistrer</button></div></form>`);
   $('#rnx').onclick=()=>tPupil(nom);document.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{$('#rnv').value=b.dataset.to});
@@ -933,12 +951,12 @@ function paperEval(nom,cards,type,cor){const som=type!=='for';
 function tParam(){const link=classLink(SVC_ID);
   $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Lien des tablettes de la classe</b><p class="small muted">C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet.</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center;margin:12px 0 0"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="220" height="220" style="background:#fff;border-radius:12px"><br><a href="${esc(qrImg(link))}" target="_blank" rel="noopener">Ouvrir le QR code en grand (pour l'enregistrer ou l'imprimer)</a></p></div>
   <div class="tnote"><b>Décor de l'application</b><p class="small muted">Le décor change tout seul au fil de l'année (rentrée, automne, Noël, hiver, carnaval, printemps, été). Tu peux aussi en choisir un.</p><select id="tpTh">${Object.entries(SAISONS).map(([k,v])=>`<option value="${k}" ${k===((S.svc&&S.svc.theme)||'auto')?'selected':''}>${esc(v)}${k==='auto'?' – en ce moment : '+esc(SAISONS[saisonAuto()]):''}</option>`).join('')}</select></div>
-  <form id="tpf" class="tnote"><b>Changer le code de l'espace enseignante</b><label>Nouveau code<input id="tpN" type="password" autocomplete="new-password" minlength="3"></label><label>Encore une fois<input id="tpN2" type="password" autocomplete="new-password"></label><div class="acts"><button>Changer le code</button></div></form>
+  <form id="tpf" class="tnote"><b>Changer le code de l'espace enseignant</b><label>Nouveau code<input id="tpN" type="password" autocomplete="new-password" minlength="3"></label><label>Encore une fois<input id="tpN2" type="password" autocomplete="new-password"></label><div class="acts"><button>Changer le code</button></div></form>
   <div class="tnote"><button type="button" class="soft" id="tpOut">Se déconnecter sur cet appareil</button></div></div>`;
   $('#tpf').onsubmit=async e=>{e.preventDefault();const a=$('#tpN').value.trim(),b=$('#tpN2').value.trim();if(a.length<3){toast('Au moins 3 caractères.');return}if(a!==b){toast('Les deux codes sont différents.');return}
     const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem(TK,a);if(localStorage.getItem(TK))localStorage.setItem(TK,a)}catch(x){}toast('Nouveau code enregistré ✓')}};
   $('#tpTh').onchange=e=>{applyDeco(e.target.value);if(S.svc)S.svc.theme=e.target.value;saveSvcCache();apiBg({a:'theme',v:e.target.value})};
-  $('#tpOut').onclick=()=>{T.code='';try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}if(MODE==='prof')tOpen();else $('#tBack').click();toast('Déconnectée.')}}
+  $('#tpOut').onclick=()=>{T.code='';T.res=null;try{sessionStorage.removeItem(TK);localStorage.removeItem(TK);localStorage.removeItem(RK)}catch(e){}if(MODE==='prof')tOpen();else $('#tBack').click();toast('Déconnecté.')}}
 
 
 /* ================= DÉCOR PAR PÉRIODE DE L'ANNÉE ================= */
