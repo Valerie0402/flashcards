@@ -460,7 +460,7 @@ function start(id){const g=GAMES.find(x=>x.id===id);let list=pool();if(g.f)list=
   G={id,nom:g.nom,res:[],t0:Date.now(),i:0,ch:[...new Set(list.map(c=>c.c))]};
   $('#gTitle').textContent=g.nom;$('#gTimer').classList.add('hide');show('vGame');
   if(id==='paires'){G.cards=shuffle(pick(list,6));paires()}
-  else if(id==='relie'){const seen=new Set();G.cards=shuffle(pick(list,40)).filter(c=>{const k=norm(masked(c));if(!k||seen.has(k))return false;seen.add(k);return true}).slice(0,12);G.n=G.cards.length;G.bad=new Set();G.done1=0;relieRound()}
+  else if(id==='relie'){G.cards=relieBuild(list);G.n=G.cards.length;G.bad=new Set();G.done1=0;relieRound()}
   else if(id==='vies'){G.cards=shuffle(pick(list,60));G.lives=3;G.score=0;G.n=0;viesNext()}
   else if(id==='eclair'){G.cards=pick(list,40);G.left=60;G.score=0;eclair()}
   else{G.cards=shuffle(pick(list,10));G.n=G.cards.length;next()}}
@@ -488,7 +488,17 @@ function eclair(){$('#gTimer').classList.remove('hide');$('#gTimer').textContent
 function eItem(){if(!G||G.id!=='eclair'||G.left<=0||G.done)return;if(G.i>=G.cards.length){G.cards=shuffle(G.cards);G.i=0}const c=G.cards[G.i++];const d=distract(c,1);const real=!d.length||Math.random()<.5;const shown=real?c.a:d[0];
   $('#gBody').innerHTML=`<div id="eb">${face(c,'q')}</div><div class="fiche ans"><span class="small muted">Réponse proposée</span><div class="a">${esc(showA(shown))}</div></div><div class="acts"><button class="bad" data-v="0">Faux</button><button class="good" data-v="1">Vrai</button></div>`;
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(G.left<=0)return;const ok=(b.dataset.v==='1')===real;record(c,ok);if(ok)G.score++;$('#gCount').textContent=G.score+(G.score>1?' points':' point');const eb=$('#eb');eb.className=ok?'flash-ok':'flash-ko';setTimeout(eItem,ok?250:700)})}
-function relieRound(){const start=G.done1,R=G.cards.slice(start,start+4);if(!R.length)return finish();G.round=R;G.selQ=null;G.selA=null;G.left4=R.length;
+function relieBuild(list){const ordered=pick(list,list.length);const groups=new Map();
+  const add=(key,c)=>{if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c)};ordered.forEach(c=>add('c|'+c.m+'|'+c.c,c));
+  const rounds=[],used=new Set();const take=L=>{const seen=new Set(),r=[];for(const c of L){if(used.has(c.id))continue;const k=norm(masked(c));if(!k||seen.has(k))continue;seen.add(k);r.push(c);if(r.length===4)break}return r};
+  const keys=[...groups.keys()].sort((a,b)=>groups.get(b).length-groups.get(a).length);
+  for(const k of shuffle(keys.filter(k=>groups.get(k).length>=4))){if(rounds.length>=3)break;const r=take(groups.get(k));if(r.length>=3){r.forEach(c=>used.add(c.id));rounds.push(r)}}
+  if(rounds.length<3){const byD=new Map();ordered.forEach(c=>{if(used.has(c.id))return;const k=c.m+'|'+c.d;if(!byD.has(k))byD.set(k,[]);byD.get(k).push(c)});
+    for(const L of shuffle([...byD.values()])){if(rounds.length>=3)break;if(L.length<3)continue;const r=take(L);if(r.length>=3){r.forEach(c=>used.add(c.id));rounds.push(r)}}}
+  if(rounds.length<3){const byM=new Map();ordered.forEach(c=>{if(used.has(c.id))return;if(!byM.has(c.m))byM.set(c.m,[]);byM.get(c.m).push(c)});
+    for(const L of shuffle([...byM.values()])){if(rounds.length>=3)break;if(L.length<3)continue;const r=take(L);if(r.length>=3){r.forEach(c=>used.add(c.id));rounds.push(r)}}}
+  if(!rounds.length)rounds.push(take(ordered));G.rounds=rounds;return rounds.flat()}
+function relieRound(){G.ri=(G.ri===undefined?0:G.ri+1);const R=(G.rounds||[])[G.ri]||[];if(!R.length)return finish();G.round=R;G.selQ=null;G.selA=null;G.left4=R.length;
   G.ra=shuffle(R.slice());$('#gProg').style.width=(G.done1/G.n*100)+'%';$('#gCount').textContent=G.done1+' / '+G.n;
   $('#gBody').innerHTML=`<p class="hint" style="margin-top:0">Touche une question, puis sa réponse.</p><div class="relie"><div class="rcol">${R.map(c=>`<button class="rq" data-id="${c.id}">${esc(c.q)}</button>`).join('')}</div><div class="rcol">${G.ra.map(c=>`<button class="ra" data-id="${c.id}">${esc(showA(masked(c)))}</button>`).join('')}</div></div>`;
   document.querySelectorAll('.rq,.ra').forEach(b=>b.onclick=()=>relieTap(b))}
